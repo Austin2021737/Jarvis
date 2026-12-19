@@ -20,7 +20,6 @@ input{font:inherit}
 button{font:inherit;color:#8fc8ff;background:none;border:1px solid transparent;border-radius:20px;padding:8px 14px;cursor:pointer}
 button:hover{color:var(--cy);border-color:var(--bd)}
 #hud button{border-color:var(--bd);font-size:12px;padding:6px 12px}
-#spk.off{opacity:.45}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -29,14 +28,14 @@ button:hover{color:var(--cy);border-color:var(--bd)}
 <div id="hud"><span id="clk"></span><button id="loc">Location</button></div>
 <div id="ui">
   <div id="cap"></div>
-  <div id="bar"><input id="inp" placeholder="Ask JARVIS…" autocomplete="off" enterkeyhint="send"><button id="eye">Sight</button><input id="pic" type="file" accept="image/*" hidden><button id="spk">Voice</button><button id="go">Send</button></div>
+  <div id="bar"><input id="inp" placeholder="Ask JARVIS…" autocomplete="off" enterkeyhint="send"><button id="eye">Sight</button><input id="pic" type="file" accept="image/*" hidden><button id="go">Send</button></div>
 </div>
 <script>
 const $=s=>document.querySelector(s);
 // Your Cloudflare Worker. It holds the Groq key (brain) and the ElevenLabs key (voice), so nothing secret lives on this page.
 const SHARED_URL="https://jarvis-proxy.fartlicker472.workers.dev";
 const PERSONA="You are J.A.R.V.I.S., a composed, courteous, dryly witty British butler AI. Address the user as \u201csir\u201d. Replies are spoken aloud, so use plain prose with no markdown or emoji, and keep them to one to three short sentences unless asked for more.";
-let state="idle",t=0,hist=[],busy=false,ctl=null,voiceOn=true,pos=null;
+let state="idle",t=0,hist=[],busy=false,ctl=null,pos=null;
 const au=new Audio();
 // ---------- ring ----------
 const cv=$("#c"),cx=cv.getContext("2d"),COL={idle:"30,144,255",thinking:"255,190,90",speaking:"110,200,255"},SPD={idle:1,thinking:3,speaking:2};
@@ -68,16 +67,25 @@ function localAnswer(x){const n=new Date();
 let sg=0,uq=[],sharedTTS=true;const clean=x=>x.replace(/https?:\/\/\S+/g,"").replace(/[*_`#>~|\\^=<>{}\[\]]+/g," ").replace(/\s+/g," ").trim();
 const idle=()=>{if(!busy)state="idle"};
 function stopSpeech(){sg++;au.pause();speechSynthesis.cancel()}
+function chunks(text){
+  const s=(text.match(/[^.!?]+[.!?]*/g)||[text]).map(x=>x.trim()).filter(Boolean),out=[];let cur="";
+  s.forEach((x,i)=>{if(i===0){out.push(x);return}if(cur&&(cur+" "+x).length>220){out.push(cur);cur=x}else cur=cur?cur+" "+x:x});
+  if(cur)out.push(cur);return out}
+const clip=text=>fetch(SHARED_URL.replace(/\/+$/,"")+"/speak",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text})}).then(async r=>{
+  if(r.status===501||r.status===404){sharedTTS=false;throw new Error("off")}
+  if(!r.ok)throw new Error("Voice "+r.status);
+  return URL.createObjectURL(await r.blob())});
 async function say(x){
-  if(!voiceOn)return;stopSpeech();const g=sg,text=clean(x);if(!text)return;
+  stopSpeech();const g=sg,text=clean(x);if(!text)return;
   if(sharedTTS){
+    const parts=chunks(text),clips=parts.map(clip);clips.forEach(c=>c.catch(()=>{}));let i=0;
     try{
-      const res=await fetch(SHARED_URL.replace(/\/+$/,"")+"/speak",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text})});
-      if(res.status===501||res.status===404){sharedTTS=false;browserSay(text,g);return}
-      if(!res.ok)throw new Error("Voice "+res.status);
-      const url=URL.createObjectURL(await res.blob());if(g!==sg)return;
-      au.src=url;au.onplay=()=>state="speaking";au.onended=au.onerror=()=>{URL.revokeObjectURL(url);idle()};await au.play();return
-    }catch(e){if(g!==sg)return}}
+      for(;i<clips.length;i++){
+        const url=await clips[i];if(g!==sg){clips.forEach(c=>c.then(URL.revokeObjectURL,()=>{}));return}
+        await new Promise((ok,no)=>{au.onplay=()=>state="speaking";au.onended=ok;au.onerror=()=>no(new Error("audio"));au.src=url;au.play().catch(no)});
+        URL.revokeObjectURL(url);if(g!==sg)return}
+      idle();return
+    }catch(e){if(g!==sg)return;browserSay(parts.slice(i).join(" "),g);return}}
   browserSay(text,g)}
 function pickVoice(){const sc=v=>(/natural|neural|online|premium|enhanced/i.test(v.name)?5:0)+(/ryan|thomas|george|daniel|arthur|oliver|male/i.test(v.name)?4:0)+(/GB|UK/i.test(v.lang)?3:0)-(/compact|espeak|novelty|zarvox|albert|bells|boing|bubbles|cellos|trinoids|whisper|organ|superstar|jester|wobble|deranged/i.test(v.name)?8:0);
   return speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>sc(b)-sc(a))[0]}
@@ -85,7 +93,6 @@ function browserSay(text,g){uq=(text.match(/[^.!?]+[.!?]*/g)||[]).map(s=>s.trim(
 function nextB(g){if(g!==sg)return;const s=uq.shift();if(!s){idle();return}
   const u=new SpeechSynthesisUtterance(s);window._u=u;const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang="en-GB";u.rate=1.1;u.pitch=.88;
   u.onstart=()=>state="speaking";u.onend=()=>setTimeout(()=>nextB(g),60);u.onerror=()=>{if(g===sg)nextB(g)};speechSynthesis.speak(u)}
-$("#spk").onclick=()=>{voiceOn=!voiceOn;$("#spk").classList.toggle("off",!voiceOn);if(voiceOn)say("Voice online, sir.");else{stopSpeech();idle()}};
 // ---------- sight: what Jarvis can see on this page ----------
 function getPage(){
   let text="";try{text=document.body.innerText.replace(/\s+/g," ").trim().slice(0,6000)}catch(e){}

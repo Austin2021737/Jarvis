@@ -40,7 +40,7 @@ button:hover{color:var(--cy);border-color:var(--bd)}
 <div id="hud"><span id="clk"></span><span style="display:flex;gap:8px"><button id="loc">Location</button><button id="gear">&#9881; Settings</button></span></div>
 <div id="ui">
   <div id="cap"></div>
-  <div id="bar"><input id="inp" placeholder="Ask JARVIS…" autocomplete="off" enterkeyhint="send"><button id="spk">Voice</button><button id="go">Send</button></div>
+  <div id="bar"><input id="inp" placeholder="Ask JARVIS…" autocomplete="off" enterkeyhint="send"><button id="eye">Sight</button><input id="pic" type="file" accept="image/*" hidden><button id="spk">Voice</button><button id="go">Send</button></div>
 </div>
 <div id="set"><div id="card">
   <h2>SETTINGS</h2>
@@ -114,12 +114,32 @@ function nextB(g){if(g!==sg)return;const s=uq.shift();if(!s){idle();return}
   const u=new SpeechSynthesisUtterance(s);window._u=u;const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang="en-GB";u.rate=1.1;u.pitch=.88;
   u.onstart=()=>state="speaking";u.onend=()=>setTimeout(()=>nextB(g),60);u.onerror=()=>{if(g===sg)nextB(g)};speechSynthesis.speak(u)}
 $("#spk").onclick=()=>{voiceOn=!voiceOn;$("#spk").classList.toggle("off",!voiceOn);if(voiceOn)say("Voice online, sir.");else{stopSpeech();idle()}};
+// ---------- sight: what Jarvis can see on this page ----------
+function getPage(){
+  let text="";try{text=document.body.innerText.replace(/\s+/g," ").trim().slice(0,6000)}catch(e){}
+  let sel="";try{sel=String(getSelection()).trim().slice(0,1000)}catch(e){}
+  return {url:location.href,title:document.title,selection:sel,text};
+}
+// ---------- image sight ----------
+let pendingImg=null;
+function setImg(v){pendingImg=v;$("#eye").textContent=v?"Sight \u2713":"Sight"}
+function shrink(file){return new Promise((ok,no)=>{
+  const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,1024/Math.max(im.width,im.height)),c=document.createElement("canvas");
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.8))};
+  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("bad image"))};im.src=u})}
+$("#eye").onclick=()=>{if(pendingImg){setImg(null);$("#cap").textContent="Image cleared, sir.";return}$("#pic").click()};
+$("#pic").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{setImg(await shrink(f));$("#cap").textContent="Image received, sir. What would you like to know about it?"}
+  catch(err){setImg(null);$("#cap").textContent="I couldn\u2019t read that image, sir."}};
 // ---------- chat ----------
 async function brain(text,sig){
   const msgs=[...hist,{role:"user",content:text+"\n\n"+ctxNote()}];
   const key=cfg("ank"),prov=cfg("prov");
+  if(key&&pendingImg)throw new Error("Image sight needs the shared brain. Erase your personal key to use it.");
   if(!key&&SHARED_URL){
-    const res=await fetch(SHARED_URL,{method:"POST",signal:sig,headers:{"content-type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:PERSONA},...msgs]})});
+    const res=await fetch(SHARED_URL,{method:"POST",signal:sig,headers:{"content-type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:PERSONA},...msgs],page:getPage(),...(pendingImg?{image:pendingImg}:{})})});
     const j=await res.json().catch(()=>({}));if(!res.ok)throw new Error("Server "+res.status+": "+((j.error&&(j.error.message||j.error))||""));
     return (j.choices&&j.choices[0]&&j.choices[0].message.content)||""}
   if(!key){
@@ -136,13 +156,14 @@ async function brain(text,sig){
   return (j.choices&&j.choices[0]&&j.choices[0].message.content)||""}
 async function ask(text){
   if(busy){ctl&&ctl.abort();return}
-  text=text.trim();if(!text)return;
+  text=text.trim();if(!text&&pendingImg)text="Describe this image.";if(!text)return;
   au.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=";au.play().catch(()=>{});
-  const la=localAnswer(text);if(la){$("#cap").textContent=la;hist=[...hist,{role:"user",content:text},{role:"assistant",content:la}].slice(-6);say(la);return}
+  const la=pendingImg?null:localAnswer(text);if(la){$("#cap").textContent=la;hist=[...hist,{role:"user",content:text},{role:"assistant",content:la}].slice(-6);say(la);return}
   stopSpeech();busy=true;state="thinking";$("#go").textContent="Stop";$("#cap").textContent="…";ctl=new AbortController();
   try{
-    const a=(await brain(text,ctl.signal)).trim()||"I have nothing to add, sir.";
-    $("#cap").textContent=a;hist=[...hist,{role:"user",content:text},{role:"assistant",content:a}].slice(-6);busy=false;say(a);
+    const hadImg=!!pendingImg,a=(await brain(text,ctl.signal)).trim()||"I have nothing to add, sir.";
+    if(hadImg)setImg(null);
+    $("#cap").textContent=a;hist=[...hist,{role:"user",content:(hadImg?"[shared an image] ":"")+text},{role:"assistant",content:a}].slice(-6);busy=false;say(a);
   }catch(e){$("#cap").textContent=ctl&&ctl.signal.aborted?"Stopped, sir.":"I\u2019m afraid I\u2019ve run into a problem, sir. "+(e.message||"")}
   busy=false;ctl=null;$("#go").textContent="Send";if(au.paused&&!speechSynthesis.speaking&&state!=="speaking")state="idle"}
 const send=()=>{const v=$("#inp").value;if(busy||v.trim())$("#inp").value="";ask(v)};

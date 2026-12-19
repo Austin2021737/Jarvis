@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>J.A.R.V.I.S. (ElevenLabs)</title>
+<meta name="claude:search" content="J.A.R.V.I.S. style AI butler assistant with a glowing blue ring, a clock and a text box. Replies are spoken with the browser voice. Resembles the Iron Man JARVIS interface.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--cy:#27d7ff;--bd:rgba(60,160,255,.45)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 38%,#041a3a 0,#020812 60%,#010308 100%);color:#d6ecff;font:15px system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 0;font-size:13px;letter-spacing:.12em;color:#6f9acb}
+#ui{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(94vw,640px);padding:0 0 calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px}
+#cap{text-align:center;font-size:clamp(17px,2.4vw,22px);font-weight:300;line-height:1.45;min-height:3em;max-height:30vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#eaf6ff}
+#bar{display:flex;align-items:center;gap:6px;padding:6px;border:1px solid var(--bd);border-radius:30px;background:rgba(4,16,36,.8)}
+#bar:focus-within{border-color:var(--cy)}
+input,select{font:inherit}
+#inp{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:16px;padding:10px 12px}
+button{font:inherit;color:#8fc8ff;background:none;border:1px solid transparent;border-radius:20px;padding:8px 14px;cursor:pointer}
+button:hover{color:var(--cy);border-color:var(--bd)}
+#hud button{border-color:var(--bd);font-size:12px;padding:6px 12px}
+#spk.off{opacity:.45}
+#set{position:fixed;inset:0;display:none;place-items:center;background:rgba(1,4,10,.7);z-index:5}#set.open{display:grid}
+#card{width:min(92vw,420px);max-height:90vh;overflow:auto;padding:20px;border:1px solid var(--bd);border-radius:16px;background:#051228;display:flex;flex-direction:column;gap:12px}
+#card h2{margin:0;font-size:12px;letter-spacing:.25em;color:#4aa3ff}
+#card label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6f9acb}
+#card input{background:#020c1e;color:#fff;border:1px solid var(--bd);border-radius:8px;padding:9px;font-size:14px}
+#card small{color:#6f9acb;line-height:1.4}
+#card .row,.lk .row{display:flex;gap:8px;justify-content:flex-end}#card .row button,.lk .row button{border-color:var(--bd)}
+[hidden]{display:none!important}
+#card select{background:#020c1e;color:#fff;border:1px solid var(--bd);border-radius:8px;padding:9px;font-size:14px}
+#lock{position:fixed;inset:0;display:none;place-items:center;background:rgba(1,4,10,.94);z-index:9}#lock.open{display:grid}
+.lk{width:min(92vw,360px);padding:20px;border:1px solid var(--bd);border-radius:16px;background:#051228;display:flex;flex-direction:column;gap:12px}
+.lk input{background:#020c1e;color:#fff;border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:16px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="clk"></span><span style="display:flex;gap:8px"><button id="loc">Location</button><button id="gear">&#9881; Settings</button></span></div>
+<div id="ui">
+  <div id="cap"></div>
+  <div id="bar"><input id="inp" placeholder="Ask JARVIS…" autocomplete="off" enterkeyhint="send"><button id="spk">Voice</button><button id="go">Send</button></div>
+</div>
+<div id="set"><div id="card">
+  <h2>SETTINGS</h2>
+  <label>ElevenLabs API key<input id="elk" type="password" autocomplete="off" placeholder="sk_…"></label>
+  <label>ElevenLabs voice ID<input id="vid" autocomplete="off" placeholder="Voice ID from your ElevenLabs library"></label>
+  <label>ElevenLabs model<input id="elm" autocomplete="off"></label>
+  <label>Brain provider<select id="prov"><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI-compatible (OpenAI, Gemini, OpenRouter, Groq…)</option></select></label>
+  <label id="baseL" hidden>API base URL<input id="base" autocomplete="off"></label>
+  <label>Brain API key<input id="ank" type="password" autocomplete="off" placeholder="Your key"></label>
+  <label>Model<input id="mdl" autocomplete="off"></label>
+  <label>Passphrase to encrypt your saved keys<input id="pw" type="password" autocomplete="new-password" placeholder="Leave empty to keep as it is"></label>
+  <small>With a passphrase, your keys are encrypted (AES-256) in this browser and you type the passphrase each time you open the page. Without one they are stored as plain text in this browser. Keys are sent only to the services you chose. Gemini’s base URL is https://generativelanguage.googleapis.com/v1beta/openai and OpenRouter’s is https://openrouter.ai/api/v1.</small>
+  <div class="row"><button id="forget">Erase keys</button><button id="test">Test voice</button><button id="save">Save</button></div>
+</div></div>
+<div id="lock"><div class="lk"><h2 style="margin:0;font-size:12px;letter-spacing:.25em;color:#4aa3ff">LOCKED</h2><input id="lpw" type="password" placeholder="Passphrase" autocomplete="off"><div id="lmsg" style="color:#ffb347;font-size:12px;min-height:1em"></div><div class="row"><button id="lforget">Erase keys</button><button id="unlock">Unlock</button></div></div></div>
+<script>
+const $=s=>document.querySelector(s);
+// Paste your Cloudflare Worker URL here so everyone shares your Groq key safely. Leave empty to require personal keys.
+const SHARED_URL="https://jarvis-proxy.fartlicker472.workers.dev";
+const PERSONA="You are J.A.R.V.I.S., a composed, courteous, dryly witty British butler AI. Address the user as \u201csir\u201d. Replies are spoken aloud, so use plain prose with no markdown or emoji, and keep them to one to three short sentences unless asked for more.";
+const DEF={elk:"",vid:"JBFqnCBsd6RMkjVDRZzb",elm:"eleven_flash_v2_5",ank:"",mdl:"",prov:"anthropic",base:"https://api.openai.com/v1"};
+let ST={},pass="";
+const cfg=k=>(ST[k]!==undefined&&ST[k]!==""?ST[k]:DEF[k]);
+const model=()=>cfg("mdl")||(cfg("prov")==="anthropic"?"claude-haiku-5-5":"gpt-4o-mini");
+let state="idle",t=0,hist=[],busy=false,ctl=null,voiceOn=true,pos=null;
+const au=new Audio();
+// ---------- ring ----------
+const cv=$("#c"),cx=cv.getContext("2d"),COL={idle:"30,144,255",thinking:"255,190,90",speaking:"110,200,255"},SPD={idle:1,thinking:3,speaking:2};
+function draw(){
+  const d=devicePixelRatio||1,r=cv.getBoundingClientRect();
+  if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+  const W=cv.width,H=cv.height,R=Math.min(W*.38,H*.28),col=COL[state];t+=.04*SPD[state];
+  cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,W,H);cx.translate(W/2,H*.36);
+  const pulse=state==="speaking"?.03*Math.sin(t*6):.01*Math.sin(t);cx.lineCap="round";
+  [[.9,0,1.8,.4,5],[.9,3.2,1.8,.4,5],[.72,1,3.4,-.6,3],[.52,0,2.2,.9,3]].forEach(([k,o,len,v,w])=>{
+    for(const[m,a]of[[3,.1],[1,.9]]){cx.strokeStyle=`rgba(${col},${a})`;cx.lineWidth=w*m*d;cx.beginPath();cx.arc(0,0,R*k*(1+pulse),o+t*v,o+t*v+len);cx.stroke()}});
+  cx.strokeStyle=`rgba(${col},.35)`;cx.lineWidth=d;cx.beginPath();cx.arc(0,0,R*.62,0,7);cx.stroke();
+  cx.font=`300 ${Math.round(R*.15)}px system-ui,sans-serif`;cx.textAlign="center";cx.textBaseline="middle";
+  cx.shadowColor="#0af";cx.shadowBlur=18*d;cx.fillStyle="#cdeeff";cx.fillText("J.A.R.V.I.S.",0,0);cx.shadowBlur=0}
+let last=0;(function loop(n){if(!document.hidden&&n-last>=33){last=n;draw()}requestAnimationFrame(loop)})(0);
+// ---------- time + location ----------
+const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||"",city=TZ.split("/").pop().replace(/_/g," ");
+function tick(){const n=new Date();$("#clk").textContent=n.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+" \u00b7 "+n.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}
+tick();setInterval(tick,15000);$("#loc").textContent=city||"Location";
+$("#loc").onclick=()=>{if(!navigator.geolocation){$("#cap").textContent="Location isn\u2019t available in this browser, sir.";return}
+  $("#loc").textContent="Locating\u2026";
+  navigator.geolocation.getCurrentPosition(p=>{pos=p.coords;$("#loc").textContent=(city?city+" \u00b7 ":"")+pos.latitude.toFixed(2)+", "+pos.longitude.toFixed(2)},()=>{$("#loc").textContent=city||"Location";$("#cap").textContent="Location access was blocked, sir."},{timeout:10000,maximumAge:600000})};
+const ctxNote=()=>"[Context: it is "+new Date().toLocaleString("en-GB",{dateStyle:"full",timeStyle:"short"})+" in time zone "+TZ+"."+(pos?" The user\u2019s approximate coordinates are "+pos.latitude.toFixed(2)+", "+pos.longitude.toFixed(2)+".":"")+" Use only when relevant; you cannot look up live weather.]";
+function localAnswer(x){const n=new Date();
+  if(/\bwhat(?:\u2019s|'s| is)? the time\b|\bwhat time is it\b/i.test(x))return"It is "+n.toLocaleTimeString("en-GB",{hour:"numeric",minute:"2-digit"})+", sir.";
+  if(/\bwhat(?:\u2019s|'s| is)? (?:the )?(?:date|day)\b|\bwhat day is it\b/i.test(x))return"It is "+n.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+", sir.";
+  return null}
+// ---------- speech ----------
+let sg=0,uq=[];const clean=x=>x.replace(/https?:\/\/\S+/g,"").replace(/[*_`#>~|\\^=<>{}\[\]]+/g," ").replace(/\s+/g," ").trim();
+const idle=()=>{if(!busy)state="idle"};
+function stopSpeech(){sg++;au.pause();speechSynthesis.cancel()}
+async function say(x){
+  if(!voiceOn)return;stopSpeech();const g=sg,text=clean(x);if(!text)return;
+  if(cfg("elk")){
+    try{
+      const res=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(cfg("vid")),{method:"POST",headers:{"xi-api-key":cfg("elk"),"content-type":"application/json",accept:"audio/mpeg"},body:JSON.stringify({text,model_id:cfg("elm"),voice_settings:{stability:.55,similarity_boost:.8}})});
+      if(!res.ok){let m="";try{m=(await res.json()).detail.message||""}catch(e){}throw new Error("ElevenLabs "+res.status+(m?": "+m:""))}
+      const url=URL.createObjectURL(await res.blob());if(g!==sg)return;
+      au.src=url;au.onplay=()=>state="speaking";au.onended=au.onerror=()=>{URL.revokeObjectURL(url);idle()};await au.play();return
+    }catch(e){if(g!==sg)return;$("#cap").textContent+="\n\n("+(e.message||"ElevenLabs failed")+" \u2014 using the browser voice.)"}}
+  browserSay(text,g)}
+function pickVoice(){const sc=v=>(/natural|neural|online|premium|enhanced/i.test(v.name)?5:0)+(/ryan|thomas|george|daniel|arthur|oliver|male/i.test(v.name)?4:0)+(/GB|UK/i.test(v.lang)?3:0)-(/compact|espeak|novelty|zarvox|albert|bells|boing|bubbles|cellos|trinoids|whisper|organ|superstar|jester|wobble|deranged/i.test(v.name)?8:0);
+  return speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>sc(b)-sc(a))[0]}
+function browserSay(text,g){uq=(text.match(/[^.!?]+[.!?]*/g)||[]).map(s=>s.trim()).filter(Boolean);setTimeout(()=>{if(g===sg)nextB(g)},150)}
+function nextB(g){if(g!==sg)return;const s=uq.shift();if(!s){idle();return}
+  const u=new SpeechSynthesisUtterance(s);window._u=u;const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang="en-GB";u.rate=1.1;u.pitch=.88;
+  u.onstart=()=>state="speaking";u.onend=()=>setTimeout(()=>nextB(g),60);u.onerror=()=>{if(g===sg)nextB(g)};speechSynthesis.speak(u)}
+$("#spk").onclick=()=>{voiceOn=!voiceOn;$("#spk").classList.toggle("off",!voiceOn);if(voiceOn)say("Voice online, sir.");else{stopSpeech();idle()}};
+// ---------- chat ----------
+async function brain(text,sig){
+  const msgs=[...hist,{role:"user",content:text+"\n\n"+ctxNote()}];
+  const key=cfg("ank"),prov=cfg("prov");
+  if(!key&&SHARED_URL){
+    const res=await fetch(SHARED_URL,{method:"POST",signal:sig,headers:{"content-type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:PERSONA},...msgs]})});
+    const j=await res.json().catch(()=>({}));if(!res.ok)throw new Error("Server "+res.status+": "+((j.error&&(j.error.message||j.error))||""));
+    return (j.choices&&j.choices[0]&&j.choices[0].message.content)||""}
+  if(!key){
+    if(typeof claude!=="undefined"&&claude.use){const sm=await claude.use("sample");if(sm){const m2=[...msgs];m2[0]={role:m2[0].role,content:(m2[0].role==="user"?PERSONA+"\n\nUser message: ":"")+m2[0].content};const r=await sm(m2,{cache:false,modelTier:"default",signal:sig});return r.text||""}}
+    throw new Error("No brain API key set. Tap Settings and add one.");
+  }
+  if(prov==="anthropic"){
+    const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:sig,headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},body:JSON.stringify({model:model(),max_tokens:400,system:PERSONA,messages:msgs})});
+    const j=await res.json().catch(()=>({}));if(!res.ok)throw new Error("Anthropic "+res.status+": "+((j.error&&j.error.message)||""));
+    return (j.content||[]).map(c=>c.text||"").join("")}
+  const base=(cfg("base")||"").replace(/\/+$/,"");
+  const res=await fetch(base+"/chat/completions",{method:"POST",signal:sig,headers:{"authorization":"Bearer "+key,"content-type":"application/json"},body:JSON.stringify({model:model(),max_tokens:400,messages:[{role:"system",content:PERSONA},...msgs]})});
+  const j=await res.json().catch(()=>({}));if(!res.ok)throw new Error("API "+res.status+": "+((j.error&&j.error.message)||""));
+  return (j.choices&&j.choices[0]&&j.choices[0].message.content)||""}
+async function ask(text){
+  if(busy){ctl&&ctl.abort();return}
+  text=text.trim();if(!text)return;
+  au.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=";au.play().catch(()=>{});
+  const la=localAnswer(text);if(la){$("#cap").textContent=la;hist=[...hist,{role:"user",content:text},{role:"assistant",content:la}].slice(-6);say(la);return}
+  stopSpeech();busy=true;state="thinking";$("#go").textContent="Stop";$("#cap").textContent="…";ctl=new AbortController();
+  try{
+    const a=(await brain(text,ctl.signal)).trim()||"I have nothing to add, sir.";
+    $("#cap").textContent=a;hist=[...hist,{role:"user",content:text},{role:"assistant",content:a}].slice(-6);busy=false;say(a);
+  }catch(e){$("#cap").textContent=ctl&&ctl.signal.aborted?"Stopped, sir.":"I\u2019m afraid I\u2019ve run into a problem, sir. "+(e.message||"")}
+  busy=false;ctl=null;$("#go").textContent="Send";if(au.paused&&!speechSynthesis.speaking&&state!=="speaking")state="idle"}
+const send=()=>{const v=$("#inp").value;if(busy||v.trim())$("#inp").value="";ask(v)};
+$("#go").onclick=send;$("#inp").onkeydown=e=>{if(e.key==="Enter")send()};
+// ---------- settings (encrypted storage) ----------
+const F={elk:"#elk",vid:"#vid",elm:"#elm",prov:"#prov",base:"#base",ank:"#ank",mdl:"#mdl"};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),ub=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+async function kdf(p,salt){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function enc(o,p){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await kdf(p,salt);return JSON.stringify({enc:1,s:b64(salt),i:b64(iv),d:b64(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,new TextEncoder().encode(JSON.stringify(o))))})}
+async function dec(raw,p){const o=JSON.parse(raw),k=await kdf(p,ub(o.s));return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:ub(o.i)},k,ub(o.d))))}
+const rawStore=()=>{try{return localStorage.getItem("jarvis_cfg")}catch(e){return null}};
+function provUi(){const a=$("#prov").value==="anthropic";$("#baseL").hidden=a;$("#mdl").placeholder=a?"claude-haiku-5-5":"gpt-4o-mini"}
+function fillSet(){for(const k in F)$(F[k]).value=ST[k]||"";$("#prov").value=ST.prov||"anthropic";$("#pw").value="";$("#vid").placeholder=DEF.vid;$("#elm").placeholder=DEF.elm;$("#base").placeholder=DEF.base;provUi()}
+async function saveSet(){for(const k in F)ST[k]=$(F[k]).value.trim();const np=$("#pw").value;if(np)pass=np;
+  let out;try{out=pass&&crypto.subtle?await enc(ST,pass):JSON.stringify(ST)}catch(e){out=JSON.stringify(ST)}
+  try{localStorage.setItem("jarvis_cfg",out)}catch(e){}}
+const closeSet=()=>$("#set").classList.remove("open");
+$("#prov").onchange=provUi;
+$("#gear").onclick=()=>{fillSet();$("#set").classList.add("open")};
+$("#set").onclick=async e=>{if(e.target.id==="set"){await saveSet();closeSet()}};
+$("#save").onclick=async()=>{await saveSet();closeSet()};
+$("#test").onclick=async()=>{await saveSet();voiceOn=true;$("#spk").classList.remove("off");say("Good evening, sir. All systems are operating normally.")};
+$("#forget").onclick=()=>{try{localStorage.removeItem("jarvis_cfg")}catch(e){}ST={};pass="";fillSet();$("#cap").textContent="All saved keys have been erased, sir."};
+$("#unlock").onclick=async()=>{const p=$("#lpw").value;try{ST=await dec(rawStore(),p);pass=p;$("#lock").classList.remove("open");$("#lpw").value="";$("#lmsg").textContent="";greet()}catch(e){$("#lmsg").textContent="Wrong passphrase."}};
+$("#lpw").onkeydown=e=>{if(e.key==="Enter")$("#unlock").click()};
+$("#lforget").onclick=()=>{try{localStorage.removeItem("jarvis_cfg")}catch(e){}ST={};$("#lock").classList.remove("open");greet()};
+function greet(){const h=new Date().getHours();$("#cap").textContent=(h<12?"Good morning":h<18?"Good afternoon":"Good evening")+", sir. How may I assist you?";}
+(function boot(){const raw=rawStore();let o=null;try{o=raw&&JSON.parse(raw)}catch(e){}
+  if(o&&o.enc){$("#lock").classList.add("open");return}
+  if(o)ST=o;greet()})();
+</script>
+</body>
+</html>

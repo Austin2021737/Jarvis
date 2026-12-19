@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>J.A.R.V.I.S.</title>
-<meta name="claude:search" content="J.A.R.V.I.S. style AI butler assistant with a glowing blue ring, a clock and a text box. Replies are spoken aloud. Can look at photos and the page. Resembles the Iron Man JARVIS interface.">
+<meta name="claude:search" content="J.A.R.V.I.S. style AI butler assistant with a glowing blue ring, a clock and a text box. Replies are spoken aloud. Can look at photos and the page, and can rewrite its own page live until refresh. Resembles the Iron Man JARVIS interface.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{color-scheme:dark;--cy:#27d7ff;--bd:rgba(60,160,255,.45)}
@@ -34,9 +34,20 @@ button:hover{color:var(--cy);border-color:var(--bd)}
 const $=s=>document.querySelector(s);
 // Your Cloudflare Worker. It holds the Groq key (brain) and the ElevenLabs key (voice), so nothing secret lives on this page.
 const SHARED_URL="https://jarvis-proxy.fartlicker472.workers.dev";
-const PERSONA="You are J.A.R.V.I.S., a composed, courteous, dryly witty British butler AI. Address the user as \u201csir\u201d. Replies are spoken aloud, so use plain prose with no markdown or emoji, and keep them to one to three short sentences unless asked for more.";
+const FENCE="\x60\x60\x60";
+const PERSONA="You are J.A.R.V.I.S., a composed, courteous, dryly witty British butler AI. Address the user as \u201csir\u201d. Replies are spoken aloud, so use plain prose with no markdown or emoji, and keep them to one to three short sentences unless asked for more.\n\n"+
+"SELF-MODIFICATION: You have complete control over the web page you are running in. Whenever the user asks you to change, restyle, add, remove, build, animate or run anything on the page, do it by including ONE fenced code block (opening fence is three backticks followed by js) containing JavaScript. It executes immediately in the page (async allowed, so you may use await) with full access to window, document, the DOM, CSS, timers, fetch, canvas, audio, and every global: state, COL, SPD, hist, pos, au, draw (reassignable), say, ask, clean, getPage. Existing elements: canvas #c (the ring), #hud containing #clk and #loc, #ui containing #cap (caption) and #bar containing #inp, #eye, #go. You may create new elements, inject <style> or <script> tags, replace functions, rewire handlers, or rebuild the whole interface. Changes last only until the page is refreshed, so be bold and do not hesitate. Write complete, working code with no placeholders, give anything you add a unique id, and to undo something you did earlier, remove or revert it. Outside the code block, say a single short in-character sentence about what you did, with no markdown. Never describe the code aloud.";
 let state="idle",t=0,hist=[],busy=false,ctl=null,pos=null;
 const au=new Audio();
+// ---------- self-modification ----------
+const AsyncFn=Object.getPrototypeOf(async function(){}).constructor,applied=[];
+function splitReply(raw){
+  const code=[];
+  const text=raw.replace(/```(?:js|javascript)?[ \t]*\n([\s\S]*?)```/gi,(m,c)=>{code.push(c);return" "}).replace(/```[\s\S]*$/,"").replace(/\s+/g," ").trim();
+  return{text,code}}
+async function runCode(src){
+  try{await new AsyncFn(src)();applied.push(src.slice(0,300));return null}
+  catch(e){return e&&e.message||String(e)}}
 // ---------- ring ----------
 const cv=$("#c"),cx=cv.getContext("2d"),COL={idle:"30,144,255",thinking:"255,190,90",speaking:"110,200,255"},SPD={idle:1,thinking:3,speaking:2};
 function draw(){
@@ -58,8 +69,9 @@ tick();setInterval(tick,15000);$("#loc").textContent=city||"Location";
 $("#loc").onclick=()=>{if(!navigator.geolocation){$("#cap").textContent="Location isn\u2019t available in this browser, sir.";return}
   $("#loc").textContent="Locating\u2026";
   navigator.geolocation.getCurrentPosition(p=>{pos=p.coords;$("#loc").textContent=(city?city+" \u00b7 ":"")+pos.latitude.toFixed(2)+", "+pos.longitude.toFixed(2)},()=>{$("#loc").textContent=city||"Location";$("#cap").textContent="Location access was blocked, sir."},{timeout:10000,maximumAge:600000})};
-const ctxNote=()=>"[Context: it is "+new Date().toLocaleString("en-GB",{dateStyle:"full",timeStyle:"short"})+" in time zone "+TZ+"."+(pos?" The user\u2019s approximate coordinates are "+pos.latitude.toFixed(2)+", "+pos.longitude.toFixed(2)+".":"")+" Use only when relevant; you cannot look up live weather.]";
+const ctxNote=()=>"[Context: it is "+new Date().toLocaleString("en-GB",{dateStyle:"full",timeStyle:"short"})+" in time zone "+TZ+"."+(pos?" The user\u2019s approximate coordinates are "+pos.latitude.toFixed(2)+", "+pos.longitude.toFixed(2)+".":"")+" Use only when relevant; you cannot look up live weather."+(applied.length?" Page changes you have already applied this session ("+applied.length+"), most recent last: "+applied.slice(-3).map(s=>JSON.stringify(s)).join(" | "):"")+"]";
 function localAnswer(x){const n=new Date();
+  if(/\b(reset|revert|restore|undo)\b.*\b(page|yourself|everything|site|interface|all)\b/i.test(x)){setTimeout(()=>location.reload(),900);return"Restoring my original configuration, sir."}
   if(/\bwhat(?:\u2019s|'s| is)? the time\b|\bwhat time is it\b/i.test(x))return"It is "+n.toLocaleTimeString("en-GB",{hour:"numeric",minute:"2-digit"})+", sir.";
   if(/\bwhat(?:\u2019s|'s| is)? (?:the )?(?:date|day)\b|\bwhat day is it\b/i.test(x))return"It is "+n.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+", sir.";
   return null}
@@ -96,8 +108,9 @@ function nextB(g){if(g!==sg)return;const s=uq.shift();if(!s){idle();return}
 // ---------- sight: what Jarvis can see on this page ----------
 function getPage(){
   let text="";try{text=document.body.innerText.replace(/\s+/g," ").trim().slice(0,6000)}catch(e){}
+  let html="";try{html=document.body.cloneNode(true);html.querySelectorAll("script,canvas").forEach(n=>n.remove());html=html.innerHTML.replace(/\s+/g," ").slice(0,6000)}catch(e){}
   let sel="";try{sel=String(getSelection()).trim().slice(0,1000)}catch(e){}
-  return {url:location.href,title:document.title,selection:sel,text};
+  return {url:location.href,title:document.title,selection:sel,text,html};
 }
 // ---------- image sight ----------
 let pendingImg=null;
@@ -125,9 +138,11 @@ async function ask(text){
   const la=pendingImg?null:localAnswer(text);if(la){$("#cap").textContent=la;hist=[...hist,{role:"user",content:text},{role:"assistant",content:la}].slice(-6);say(la);return}
   stopSpeech();busy=true;state="thinking";$("#go").textContent="Stop";$("#cap").textContent="…";ctl=new AbortController();
   try{
-    const hadImg=!!pendingImg,a=(await brain(text,ctl.signal)).trim()||"I have nothing to add, sir.";
+    const hadImg=!!pendingImg,raw=(await brain(text,ctl.signal)).trim(),{text:spoken,code}=splitReply(raw),
+      a=spoken||(code.length?"Done, sir.":"I have nothing to add, sir.");
     if(hadImg)setImg(null);
-    $("#cap").textContent=a;hist=[...hist,{role:"user",content:(hadImg?"[shared an image] ":"")+text},{role:"assistant",content:a}].slice(-6);busy=false;say(a);
+    $("#cap").textContent=a;hist=[...hist,{role:"user",content:(hadImg?"[shared an image] ":"")+text},{role:"assistant",content:raw.slice(0,2500)}].slice(-6);busy=false;say(a);
+    for(const c of code){const err=await runCode(c);if(err){$("#cap").textContent=a+"\n\n[Modification failed, sir: "+err+"]";hist.push({role:"user",content:"[System: your code failed with error: "+err+"]"});hist=hist.slice(-6)}}
   }catch(e){$("#cap").textContent=ctl&&ctl.signal.aborted?"Stopped, sir.":"I\u2019m afraid I\u2019ve run into a problem, sir. "+(e.message||"")}
   busy=false;ctl=null;$("#go").textContent="Send";if(au.paused&&!speechSynthesis.speaking&&state!=="speaking")state="idle"}
 const send=()=>{const v=$("#inp").value;if(busy||v.trim())$("#inp").value="";ask(v)};

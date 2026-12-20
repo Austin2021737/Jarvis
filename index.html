@@ -392,13 +392,14 @@ function route(x){const l=x.toLowerCase();let m;
  const v=calc(x);if(v!==null)return async()=>"That comes to "+v.toLocaleString("en-GB",{maximumFractionDigits:8})+", sir.";return null}
 // Which brain the Worker should try first: "auto" (simple chat -> Groq, hard tasks -> Gemini), "gemini" or "groq". Saved in this browser.
 let BRAIN=LS("jv_brain","auto"),lastBrain="";if(!["auto","gemini","groq","openrouter"].includes(BRAIN))BRAIN="auto";
-const BRAIN_NAME={auto:"automatic routing",gemini:"Gemini",groq:"Groq",openrouter:"OpenRouter"};
+const BRAIN_NAME={auto:"automatic routing",gemini:"Gemini",groq:"Groq",openrouter:"OpenRouter",overlord:"Overlord"};
 function brainCmd(x){const t=x.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(),set=b=>{BRAIN=b;LW("jv_brain",b);return"Very good, sir. I am now using "+BRAIN_NAME[b]+"."};
  if(/^(?:please )?(?:jarvis )?(?:switch|change|swap|toggle)(?: over)?(?: to)?(?: the)?(?: other| another| next| backup| different)? (?:model|brain|ai)(?: please)?$/.test(t))return set({auto:"gemini",gemini:"groq",groq:"openrouter",openrouter:"auto"}[BRAIN]);
  let m=t.match(/^(?:please )?(?:jarvis )?(?:switch|change|swap|go|use)(?: over)?(?: to)? (?:the )?(gemini|google|groq|llama|open ?router|auto|automatic)(?: model| brain| ai| mode| routing)?(?: please)?$/);
  if(m)return set(/gemini|google/.test(m[1])?"gemini":/groq|llama/.test(m[1])?"groq":/router/.test(m[1])?"openrouter":"auto");
  if(/^(?:open |show |manage |list )?(?:my )?(?:agents|subagents|sub agents)(?: panel)?$/.test(t)){AG.open();return"Agents open, sir."}
- if(t.length<40&&/^(?:which|what) (?:model|brain|ai)\b/.test(t))return"I am set to "+BRAIN_NAME[BRAIN]+", sir."+(BRAIN_NAME[lastBrain]?" Last reply came from "+BRAIN_NAME[lastBrain]+".":"");
+ if(t.length<40&&/^(?:which|what) (?:model|brain|ai)\b/.test(t))return"I am set to "+BRAIN_NAME[BRAIN]+", sir."+(TE.last&&BRAIN==="auto"?" Your last message was classed as "+TE.last.l+".":"")+(BRAIN_NAME[lastBrain]?" The last reply came from "+BRAIN_NAME[lastBrain]+".":"");
+ if(/^(?:turn |switch )?(?:the )?overlord (on|off)$|^(?:turn |switch )(on|off) (?:the )?overlord$/.test(t)){const on=/\bon\b/.test(t);LW("jv_overlord",on);return"Overlord "+(on?"on":"off")+", sir."+(on?"":" I will route with local rules only.")}
  if(/^(?:token |api )?(?:usage|tokens?)(?: used| today| so far)?$|^how many tokens(?: have i| did i)?(?: used| use)?(?: today)?$/.test(t))return TE.report();
  if(/^(?:hi|hello|hey|hiya|yo|jarvis|hi jarvis|hey jarvis|hello jarvis|good (?:morning|afternoon|evening)(?: jarvis)?|are you there|you there|can you hear me)$/.test(t))return"At your service, sir.";
  if(/^(?:thanks|thank you|cheers|ta|thanks jarvis|thank you jarvis)$/.test(t))return"You are welcome, sir.";
@@ -884,23 +885,44 @@ const IMG=(()=>{
 const TE=(()=>{
  const GROQ_DAY=2e5,WARN=.8,HARD=.95, // Groq free tier is roughly 200K tokens/day; warn at 80%, stop routing to it at 95%
   CODE_RX=/\b(code|script|function|snippet|regex|html|css|javascript|js|python|java|sql|bash|api|bug|error|debug|fix|refactor|implement|program|algorithm|query)\b/i,
-  BIG_RX=/\b(app|game|website|project|system|full|complete|multi|class|backend|frontend|database|3d|shader|animation|component|architecture|platform|dashboard|simulation|engine)\b/i,
+  BIG_RX=/\b(app|apps|game|website|webpage|database|3d|shader|animation|component|architecture|dashboard|simulation|backend|frontend)\b/i,
   GEN_RX=/\b(what|who|why|how|when|where|which|explain|compare|plan|research|analy[sz]e|design|translate|summari[sz]e|latest|news|search|look up|tell me about|difference|should)\b/i,
   ACT_RX=/\b(make|build|create|write|generate|add|change|update|edit|improve|remove|draw)\b/i,
+  IMG_RX=/\b(image|images|picture|pictures|photo|wallpaper|logo|illustration|drawing|sketch|painting|artwork|portrait)\b/i,
+  OV_PROMPT="Route the user's latest message. Reply with exactly one word: chat (casual conversation, small talk, banter, opinions, simple questions, quick facts, advice), code (programming, scripts, debugging, building apps, games, pages or 3D in code, technical files), image (create, edit or describe a picture), hard (complex reasoning, research, analysis, planning, long writing, anything needing current web information).",
   CODEY=/\b(code|fix|change|make|add|update|edit|improve|remove|bug|error|run|it|this|that|colou?r|bigger|smaller|faster|slower|again|why|how|explain|refactor|optimi[sz]e|tab|game|page|function|undo|revert|back)\b/i,
   today=()=>new Date().toISOString().slice(0,10),
   get=()=>{const s=LS("jv_usage",null);return s&&s.d===today()?s:{d:today(),c:0,f:0,in:0,out:0,ca:0,b:{},w:0}},
   k=n=>n>=1e4?Math.round(n/1e3)+"k":n>=1e3?(n/1e3).toFixed(1)+"k":String(n),
-  groqUsed=()=>{const x=get().b.groq;return x?x.t:0};
+  groqUsed=()=>{const b=get().b;return((b.groq&&b.groq.t)||0)+((b.overlord&&b.overlord.t)||0)}, // the overlord also spends Groq tokens
+  memo=new Map();
+ // The overlord: a tiny Groq call that classifies the message so the right AI answers it. Fails soft (local rules take over).
+ async function overlord(t,sig){const c=new AbortController(),to=setTimeout(()=>c.abort(),6000);
+  try{const last=hist.length?String(hist[hist.length-1].content):"",
+    r=await fetch(SHARED_URL,{method:"POST",signal:c.signal,headers:{"content-type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:OV_PROMPT},{role:"user",content:"Code tab open: "+(CR.count()>0?"yes":"no")+". Last reply had code: "+(last.includes("```")?"yes":"no")+".\nMessage: "+t.slice(0,300)}],brain:"groq",only:true,max:300})}),
+    j=await r.json().catch(()=>({}));TE.rec("overlord",j.usage,r.ok);
+   const w=String((j.choices&&j.choices[0]&&j.choices[0].message.content)||"").toLowerCase().match(/\b(chat|code|image|hard)\b/);return r.ok&&w?w[1]:""}
+  catch(e){return""}finally{clearTimeout(to)}}
  return{
-  // Routing: quick coding and short chat -> Groq (fast); general questions, complex coding, images, follow-ups -> Gemini.
-  route(t,extra){if((extra&&extra.length)||pendingImg||t.length>140)return"gemini";
-   const code=CODE_RX.test(t),act=ACT_RX.test(t);
-   if((code||act)&&CR.count()>0)return"gemini"; // working on an open project tab
-   if(code)return BIG_RX.test(t)||t.length>90?"gemini":"groq";
-   return BIG_RX.test(t)||GEN_RX.test(t)||act?"gemini":"groq"},
-  isComplex(t,extra){return this.route(t,extra)==="gemini"},
-  pick(t,extra){return BRAIN!=="auto"?BRAIN:(groqUsed()>=GROQ_DAY*HARD?"gemini":this.route(t,extra))},
+  last:null, // how the latest message was classed: {l:"chat|code|image|hard", b:brain}
+  ov:()=>LS("jv_overlord",true)!==false,
+  // Local rules (free). s=1: certain, no overlord needed. s=0: ambiguous, ask the overlord (b is the fallback if it can't answer).
+  local(t,extra){
+   if((extra&&extra.length)||pendingImg)return{b:"gemini",l:"hard",s:1};
+   if(IMG_RX.test(t))return{b:"gemini",l:"image",s:1};
+   const act=ACT_RX.test(t);
+   if(CODE_RX.test(t)||(act&&CR.count()>0))return{b:"gemini",l:"code",s:1};
+   if(t.length>140||act||BIG_RX.test(t)||GEN_RX.test(t))return{b:"gemini",l:"hard",s:0};
+   return{b:"groq",l:"chat",s:t.trim().split(/\s+/).length<=6?1:0}},
+  route(t,extra){return TE.local(t,extra).b},
+  isComplex(t,extra){return TE.route(t,extra)==="gemini"},
+  // Conversation -> Groq; coding, images and hard problems -> Gemini. Manual modes bypass all of this.
+  async decide(t,extra,sig){if(BRAIN!=="auto")return BRAIN;
+   if(groqUsed()>=GROQ_DAY*HARD)return"gemini";
+   const L=TE.local(t,extra);TE.last={l:L.l,b:L.b};if(L.s||!TE.ov())return L.b;
+   const key=t.trim().toLowerCase().slice(0,200),hit=memo.get(key);if(hit){TE.last=hit;return hit.b}
+   const l=await overlord(t,sig);if(!l)return L.b;
+   const r={l,b:l==="chat"?"groq":"gemini"};memo.set(key,r);if(memo.size>40)memo.delete(memo.keys().next().value);TE.last=r;return r.b},
   codey:q=>q==null||q.length>60||CODEY.test(q), // only send open-tab code / page-change history when the message could concern it
   compactHist:h=>h.slice(-8).map((m,i,a)=>{let c=String(m.content);
    if(i>=a.length-2)c=c.slice(0,m.role==="assistant"?3000:1200);
@@ -952,7 +974,7 @@ async function brainMain(text,sig,extra,pick){const body=JSON.stringify({message
  if(res.status>=502&&res.status<=504&&!(sig&&sig.aborted)){await wait(700);res=await go()}
  lastBrain=res.headers.get("x-brain")||lastBrain;const j=await res.json().catch(()=>({}));TE.rec(res.headers.get("x-brain")||pick||"?",j.usage,res.ok);if(!res.ok)throw new Error("Server "+res.status+": "+((j.error&&(j.error.message||j.error))||""));
  return(j.choices&&j.choices[0]&&j.choices[0].message.content)||""}
-async function brain(text,sig,extra){const pick=TE.pick(text,extra);let r=await brainMain(text,sig,extra,pick);
+async function brain(text,sig,extra){const pick=await TE.decide(text,extra,sig);let r=await brainMain(text,sig,extra,pick);
  if(BRAIN==="auto"&&pick==="groq"&&!String(r).trim())r=await brainMain(text,sig,extra,"gemini"); // escalate if the small model came back empty
  const w=TE.warn();if(w)setTimeout(()=>addMsg("a",w),50);return r}
 function reply(text,a,raw,extra){show(a);addMsg("a",a+(extra||""));hist=[...hist,{role:"user",content:text},{role:"assistant",content:(raw||a).slice(0,6000)}].slice(-10);say(a)}

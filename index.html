@@ -307,8 +307,8 @@ body.focus #stage{flex-basis:58vh!important}
   </header>
   <section id="stage"><div id="timers"></div></section>
   <div id="say"><div id="cap" aria-live="polite"></div></div>
-    <section id="chat"><div id="msgs">
-   <div id="wel"><h2 id="gr">Good day, sir.</h2><p>How can I help?</p><div class="qk"><button data-q="Set a timer for 10 minutes">Set a 10 minute timer</button><button data-q="What is in the news today?">Today’s news</button><button data-q="Build me a snake game">Build a snake game</button><button data-q="Generate an image of a mountain lake at sunrise">Generate an image</button></div></div>
+    <section id="chat"><div id="msgs" role="log" aria-live="off" aria-label="Conversation">
+   <div id="wel"><h2 id="gr">Good day, sir.</h2><p>How can I help?</p><div class="qk"><button data-q="Turn into a dragon">Turn into a dragon</button><button data-q="Set a timer for 10 minutes">Set a 10 minute timer</button><button data-q="What is in the news today?">Today’s news</button><button data-q="Build me a snake game">Build a snake game</button><button data-q="Generate an image of a mountain lake at sunrise">Generate an image</button></div></div>
    <div class="msg a" id="typ" hidden><span class="who">JARVIS</span><div class="bub"><i></i><i></i><i></i></div></div>
   </div></section>
   <div id="ui"><button id="sd" class="ib" hidden aria-label="Scroll to latest"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button><div id="bar">
@@ -321,6 +321,54 @@ body.focus #stage{flex-basis:58vh!important}
   </div></div>
  </main>
 </div>
+<style id="ui2">
+#app{position:fixed;left:0;top:0;width:100%;height:var(--vvh,100dvh);will-change:transform}
+html,body{overscroll-behavior:none}
+/* ===== UI refresh ===== */
+::selection{background:rgba(var(--rgb),.35);color:#fff}
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px}::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.26)}
+button:focus-visible,input:focus-visible,.ci:focus-visible{outline:2px solid rgba(var(--rgb),.9);outline-offset:2px}
+#top{position:relative;z-index:5}
+.tb{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;background:rgba(255,255,255,.04);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:background .15s,border-color .15s,color .15s,transform .1s}
+.tb:hover{background:rgba(var(--rgb),.12);border-color:rgba(var(--rgb),.45);color:#fff}
+.tb.on,.tb[aria-expanded=true]{color:#fff;background:rgba(var(--rgb),.18);border-color:rgba(var(--rgb),.6)}
+.tb svg{width:15px;height:15px}
+#clk{opacity:.85}
+/* messages */
+.msg{max-width:min(88%,640px)}
+.msg.u .bub{background:linear-gradient(160deg,rgba(var(--rgb),.30),rgba(var(--rgb),.14));border:1px solid rgba(var(--rgb),.35);border-bottom-right-radius:6px;color:#f4f8ff;box-shadow:0 4px 18px -8px rgba(var(--rgb),.5)}
+.msg.a .bub{padding:10px 18px 10px 17px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:6px 18px 18px 18px;box-shadow:inset 2px 0 0 rgba(var(--rgb),.7)}
+.bub pre{position:relative;border-radius:12px;font-size:13px}
+#msgs{scroll-behavior:smooth;overscroll-behavior:contain}
+#typ .bub{display:inline-flex;gap:5px;align-items:center}
+/* input bar */
+#bar{border-radius:30px;padding:6px 8px}
+#inp::placeholder{transition:color .2s}#inp:focus::placeholder{color:#4b5260}
+.ib{transition:background .15s,color .15s,transform .1s}
+#mic.on{color:#6ee7b7;background:rgba(110,231,183,.14)}
+/* sidebar */
+#side{background:linear-gradient(180deg,#12151a,#0f1115)}
+.logo i{box-shadow:0 0 12px rgba(var(--rgb),.9)}
+.ci.on{box-shadow:inset 2px 0 0 var(--cy)}
+.sec{letter-spacing:.06em;text-transform:uppercase;font-size:11px}
+/* welcome */
+#wel h2{background:linear-gradient(90deg,#fff,rgba(var(--rgb),1));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.qk button{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+/* shape picker */
+#shp{position:fixed;z-index:70;width:min(372px,calc(100vw - 20px));padding:12px;border-radius:18px;background:rgba(18,21,27,.92);-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);border:1px solid rgba(var(--rgb),.3);box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 40px -10px rgba(var(--rgb),.4);animation:pop .18s ease;transform-origin:top right;max-height:min(70vh,520px);overflow:auto}
+#shp h5{margin:2px 4px 8px;font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(var(--rgb),.9)}
+#shp .g{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#shp .g button{height:32px;padding:0 12px;font-size:13px;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(255,255,255,.04);color:#c9d0da}
+#shp .g button:hover{background:rgba(var(--rgb),.16);border-color:rgba(var(--rgb),.5);color:#fff}
+#shp .g button[aria-pressed=true]{background:rgba(var(--rgb),.28);border-color:rgba(var(--rgb),.8);color:#fff}
+#shp form{display:flex;gap:6px}
+#shp input{flex:1;min-width:0;height:36px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;outline:0;font-size:16px}
+#shp input:focus{border-color:rgba(var(--rgb),.7)}
+#shp form button{height:36px;padding:0 14px;border-radius:12px;background:var(--cy);color:#0d0f12;border:0;font-weight:600}
+@media(max-width:560px){#clk{display:none}.tb{padding:0 12px}#top{gap:6px}}
+@media(prefers-reduced-motion:reduce){#msgs{scroll-behavior:auto}}
+</style>
 <script>
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 // Your Cloudflare Worker: holds the Groq key (brain) and ElevenLabs key (voice), so no secrets live on this page.
@@ -386,7 +434,7 @@ function draw(){
  window.jvCore&&jvCore(d,R,col);cx.letterSpacing=Math.round(R*.012)+"px";cx.font=`300 ${Math.round(R*.085)}px system-ui,sans-serif`;cx.textAlign="center";cx.textBaseline="middle";cx.shadowColor=`rgb(${col})`;cx.shadowBlur=18*d;cx.fillStyle="#cdeeff";cx.fillText("J.A.R.V.I.S.",0,0);cx.shadowBlur=0}
 addEventListener("pointermove",e=>{TX=e.clientX/innerWidth-.5;TY=e.clientY/innerHeight-.5});
 let last=0;(function loop(n){if(!document.hidden&&n-last>=(window.FPS||33)){last=n;draw()}requestAnimationFrame(loop)})(0);
-function place(){const r=$("#stage").getBoundingClientRect();RG.x=r.left+r.width/2;RG.y=r.top+r.height/2;RG.r=Math.max(36,Math.min(r.width,r.height)*.36);RG.fx=RG.x/innerWidth;RG.fy=RG.y/innerHeight}
+function place(){const r=$("#stage").getBoundingClientRect();RG.x=r.left+r.width/2;RG.y=r.top+r.height/2;RG.r=Math.max(36,Math.min(r.width,r.height)*.39);RG.fx=RG.x/innerWidth;RG.fy=RG.y/innerHeight}
 new ResizeObserver(place).observe($("#stage"));addEventListener("resize",place);setInterval(place,500);place();
 // ---------- clock, system readouts ----------
 const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||"";
@@ -1361,7 +1409,7 @@ setTimeout(()=>show(cur.msgs.length?"Welcome back, sir.":"At your service, sir."
  function setShape(s){try{const o=[sh,shName,M,fn];fn=null;M=null;
   if(typeof s==="function"){fn=s;sh="fn";shName="custom"}
   else{s=String(s);if(/^(e|text):/.test(s)){const t0=s.replace(/^(e|text):/,"");try{M=mask(t0)}catch(e){[sh,shName,M,fn]=o;return}sh="mask";shName=s[0]==="e"?t0:"\u201c"+t0+"\u201d"}else{sh=SHAPES.includes(s)?s:"blob";shName=sh}}
-  fillShape();pl=Math.max(pl,.7)}catch(e){}}
+  fillShape();pl=Math.max(pl,.7);window.jvCur=typeof s==="function"?"custom":String(s);document.dispatchEvent(new Event("jvshape"))}catch(e){}}
  window.jvShape=setShape;
  const STOP=new Set("a an the into to be me yourself your self some like please jarvis can you could would will now just a bit of shape form look turn morph transform become change make go back".split(" "));
  function cmd(s){s=s.toLowerCase().replace(/[^\w\s!?:'\u00c0-\uffff]/g," ");
@@ -1371,6 +1419,26 @@ setTimeout(()=>show(cur.msgs.length?"Welcome back, sir.":"At your service, sir."
  if(!/\b(turn|morph|transform|become|change|shape|form|look like|make yourself|make a|be a|be an|show me a|become)\b/.test(s)&&!/^\s*(a |an )?[a-z]+\s*$/.test(s))return;
   let best=null,bl=0;for(const k in DICT)if(new RegExp("\\b"+k+"(?:s|es)?\\b").test(s)&&k.length>=bl){best=k;bl=k.length}
   if(best){setShape(DICT[best]);return"Forming "+(DICT[best].startsWith("e:")?"a "+best:"a "+DICT[best])}}
+
+ // ---- shape picker: a button in the header opens a panel of shapes, plus a box to describe anything ----
+ {const btn=document.createElement("button");btn.id="shbtn";btn.className="tb";btn.type="button";btn.setAttribute("aria-haspopup","true");btn.setAttribute("aria-expanded","false");btn.title="Reshape the nanobots";
+  btn.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span>Shape</span>';
+  const anchor=$("#focus")||$("#mute");anchor.parentNode.insertBefore(btn,anchor);
+  const P=[["blob","Blob"],["sphere","Sphere"],["cube","Cube"],["heart","Heart"],["torus","Donut"],["galaxy","Galaxy"],["spiky","Spiky"],["helix","DNA"],["knot","Knot"],["cone","Cone"],["wave","Wave"],["cylinder","Cylinder"]],
+   Q=[["e:🐉","Dragon"],["e:🐱","Cat"],["e:🚀","Rocket"],["e:🌳","Tree"],["e:🏠","House"],["e:💀","Skull"],["e:🦋","Butterfly"],["e:⭐","Star"],["e:👑","Crown"],["e:🪐","Planet"],["e:🦈","Shark"],["e:🌹","Rose"]];
+  let pop=null;
+  const mark=()=>{if(!pop)return;pop.querySelectorAll(".g button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===window.jvCur)))};
+  const close=()=>{if(!pop)return;pop.remove();pop=null;btn.setAttribute("aria-expanded","false");document.removeEventListener("pointerdown",away,true);document.removeEventListener("keydown",esc,true)};
+  const away=e=>{if(pop&&!pop.contains(e.target)&&!btn.contains(e.target))close()},esc=e=>{if(e.key==="Escape"){close();btn.focus()}};
+  const grp=(t,L)=>{const h=document.createElement("h5"),g=document.createElement("div");h.textContent=t;g.className="g";
+   for(const[k,l]of L){const b=document.createElement("button");b.type="button";b.dataset.s=k;b.setAttribute("aria-pressed","false");b.textContent=k[0]==="e"?k.slice(2)+" "+l:l;b.onclick=()=>{setShape(k);close()};g.append(b)}return[h,g]};
+  function open(){if(pop)return close();pop=document.createElement("div");pop.id="shp";pop.setAttribute("role","dialog");pop.setAttribute("aria-label","Choose a shape");
+   pop.append(...grp("3D shapes",P),...grp("Silhouettes",Q));
+   const f=document.createElement("form"),i=document.createElement("input"),go=document.createElement("button");i.placeholder="Describe anything\u2026";i.setAttribute("aria-label","Describe a shape");i.autocomplete="off";go.textContent="Go";go.type="submit";
+   f.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(!v)return;i.value="";close();ask("turn into a "+v)};f.append(i,go);pop.append(f);
+   document.body.append(pop);const r=btn.getBoundingClientRect(),w=pop.offsetWidth;pop.style.top=Math.round(r.bottom+8)+"px";pop.style.left=Math.max(10,Math.min(innerWidth-w-10,r.right-w))+"px";
+   btn.setAttribute("aria-expanded","true");mark();setTimeout(()=>{document.addEventListener("pointerdown",away,true);document.addEventListener("keydown",esc,true)});}
+  btn.onclick=open;document.addEventListener("jvshape",mark);window.jvCur="blob";}
  window.jvDict=DICT;
  window.jvCmds=[...SHAPES.map(n=>["shape "+n,"Morph into: "+n,()=>setShape(n)]),...Object.keys(DICT).filter(k=>!SHAPES.includes(k)&&DICT[k].startsWith("e:")).map(k=>["shape "+k,"Morph into: "+k+" "+DICT[k].slice(2),()=>setShape(DICT[k])])];
  const la0=window.localAnswer;
@@ -1449,5 +1517,18 @@ setTimeout(()=>show(cur.msgs.length?"Welcome back, sir.":"At your service, sir."
 })();
 </script>
 
+<script>
+/* iOS/iPadOS keyboard fix: size the app from the visual viewport and re-sync after the keyboard closes */
+(()=>{const app=document.getElementById("app"),vv=window.visualViewport,r=document.documentElement;let q=0;
+ function fit(){q=0;const h=Math.round(vv?vv.height:innerHeight),off=vv?Math.round(vv.offsetTop):0;
+  r.style.setProperty("--vvh",h+"px");app.style.transform=off?"translateY("+off+"px)":"";
+  const a=document.activeElement,typing=a&&/INPUT|TEXTAREA/.test(a.tagName)||a&&a.isContentEditable;if(!typing&&(scrollY||scrollX))scrollTo(0,0)}
+ const sched=()=>{if(!q)q=requestAnimationFrame(fit)},burst=()=>{sched();[60,200,450,900].forEach(t=>setTimeout(fit,t))};
+ if(vv){vv.addEventListener("resize",sched);vv.addEventListener("scroll",sched)}
+ addEventListener("resize",sched);addEventListener("orientationchange",burst);addEventListener("pageshow",burst);
+ document.addEventListener("focusout",burst,true);document.addEventListener("focusin",burst,true);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)burst()});
+ fit()})();
+</script>
 </body>
 </html>

@@ -1,0 +1,12 @@
+{
+  "name": "jarvis-proxy",
+  "main": "groq-worker.js",
+  "compatibility_date": "2025-01-01",
+  "observability": { "enabled": true },
+  // Preference lists, best first. Retired models are skipped automatically using each provider's live model list.
+  "vars": {
+    "GROQ_MODELS": "openai/gpt-oss-20b,openai/gpt-oss-120b",
+    "GEMINI_MODEL": "gemini-flash-latest",
+    "OPENROUTER_MODELS": "openrouter/free"
+  }
+}

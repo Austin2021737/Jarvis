@@ -4618,7 +4618,7 @@ window.fetch=async(u,o)=>{const r=await real(u,o);
  try{const again=await real(u,{...o,body:JSON.stringify({...b,brain:"groq",model:"openai/gpt-oss-120b"})});return again.ok?again:r}catch(e){return r}};
 })();
 </script>
-<style id="gv-version">#boot::after{content:"v1.6";position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;font:600 15px/1 system-ui,sans-serif;color:#e6d38a}</style>
+<style id="gv-version">#boot::after{content:"v1.7";position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;font:600 15px/1 system-ui,sans-serif;color:#e6d38a}</style>
 <style id="gv-roomy-css">
 /* once a chat has started, give the space above it to the messages */
 body:has(#wel[hidden]) #stage{height:auto!important;min-height:0!important;flex:0 0 auto!important;margin:0!important;padding-block:0!important}
@@ -4846,9 +4846,7 @@ async function cloudBuild(spec){if(B.busy)return;const files=buildKit();if(!file
  }catch(e){say2("Couldn't build: "+e.message+".")}
  B.busy=false;if(d.open)result(spec)}
 function cloudBox(box,spec,t){const w=el("div","",box);w.style.width="100%";
- if(!B.busy){if(!B.key){const k=el("input","",w);k.type="password";k.placeholder="Your builder passcode";k.autocomplete="off";k.style.cssText="width:100%;margin:6px 0;padding:10px;font-size:16px";
-   btn(w,"Build apps for me",()=>{B.key=k.value.trim();if(B.key)cloudBuild(t.value)},"pri")}
-  else{btn(w,"Build apps for me",()=>cloudBuild(t.value),"pri");btn(w,"Forget passcode",()=>{keep("");B.msg="";result(spec)})}}
+ if(!B.busy)btn(w,"Build apps for me",()=>cloudBuild(t.value),"pri");
  B.el=el("small","",w);B.el.textContent=B.msg;B.el.style.display="block";B.el.setAttribute("role","status");
  if(B.url){const a=el("a",B.url.includes("/releases/")?"Download your apps":"Watch the build",w);a.href=B.url;a.target="_blank";a.rel="noopener";a.style.color="#e8c9a3"}}
 function gameBox(spec,t){const box=el("div");box.className="r";

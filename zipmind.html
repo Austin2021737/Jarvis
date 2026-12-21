@@ -73,7 +73,7 @@ ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid va
   <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z"/><path d="m4 7.5 8 3.5 8-3.5M12 11v9"/></svg></div>
   <div>
     <h1>Zipmind</h1>
-    <p class="tag">Ask anything. A small team of agents hands you a zip of short, to-the-point files.</p>
+    <p class="tag">Ask anything. A small team of agents researches many sources and hands you a zip of key notes.</p>
   </div>
 </header>
 
@@ -81,12 +81,13 @@ ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid va
   <label class="lbl" for="q">What should the team look into?</label>
   <textarea id="q" rows="3" placeholder="volcanoes, or: a beginner’s guide to fishing with a packing list"></textarea>
   <div class="chips" id="chips" aria-label="Examples">
+    <button type="button" class="chip">Coding</button>
     <button type="button" class="chip">volcanoes</button>
     <button type="button" class="chip">How do vaccines work?</button>
     <button type="button" class="chip">A beginner’s guide to fishing with a packing list</button>
   </div>
   <label class="switch">
-    <input type="checkbox" id="deep"><span class="track"></span>
+    <input type="checkbox" id="deep" checked><span class="track"></span>
     <span><b>Deep thinking</b><small>The File creator re-checks each file. Slower and uses more tokens.</small></span>
   </label>
   <button id="go" type="button"><span class="spin"></span><span id="golabel">Make my zip</span></button>
@@ -152,6 +153,12 @@ async function wiki(q){
     return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
   }catch{return[]}
 }
+const books=async q=>{const j=await(await get("https://en.wikibooks.org/w/api.php?action=query&list=search&srlimit=3&format=json&origin=*&srsearch="+encodeURIComponent(q.slice(0,200)))).json();return j.query.search.map(x=>({title:x.title,url:"https://en.wikibooks.org/wiki/"+encodeURIComponent(x.title.replace(/ /g,"_")),text:x.snippet.replace(/<[^>]+>/g,"")}))};
+const stack=async q=>(await(await get("https://api.stackexchange.com/2.3/search/advanced?site=stackoverflow&order=desc&sort=relevance&accepted=True&pagesize=3&q="+encodeURIComponent(q.slice(0,150)))).json()).items.map(x=>({title:x.title,url:x.link,text:"Answered question, tags: "+x.tags.join(", ")}));
+const github=async q=>(await(await get("https://api.github.com/search/repositories?per_page=3&q="+encodeURIComponent(q.slice(0,100)))).json()).items.map(x=>({title:x.full_name,url:x.html_url,text:x.description||""}));
+// Full text of the best Wikipedia article and of one web page, for depth.
+const wikiFull=async q=>{const j=await(await get("https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=1&prop=extracts|info&inprop=url&explaintext=1&format=json&origin=*&gsrsearch="+encodeURIComponent(q.slice(0,200)))).json();return Object.values(j.query?.pages||{}).map(p=>({title:p.title,url:p.fullurl,text:(p.extract||"").slice(0,5000)}))};
+const readPage=async h=>({...h,text:(await(await get("https://r.jina.ai/"+h.url,{credentials:"omit",referrerPolicy:"no-referrer"})).text()).slice(0,5000)});
 const wikiRefs=async q=>(await wiki(q)).map(p=>({title:p.title,url:p.fullurl,text:p.extract||""}));
 
 // cap = max output tokens for this call (keeps every agent short).
@@ -193,10 +200,10 @@ async function manage(q){
     {focus:"kontekst, przykłady i dalsza lektura",query:q+" background examples"}
   ],files:DEFAULT_FILES};
   try{
-    const text=await ask('Jesteś Managerem zespołu tworzącego paczkę zwięzłych notatek. Pracujesz po polsku. Zwróć TYLKO obiekt JSON: {"research":[{"focus":"co ustalić, po polsku, krótko","query":"short English web search query"},{"focus":"...","query":"..."}],"files":[{"name":"file.md","desc":"English, max 8 words","task":"co ma zawierać, po polsku, krótko"}]}. Dokładnie 2 pozycje research o różnych kątach (fakty podstawowe oraz kontekst i przykłady). Od 3 do 6 plików, bez powtarzania treści między nimi. Dozwolone typy plików: .md .txt .csv .html .py .js. Żadnego tekstu poza JSON.',q,"gemini",700);
+    const text=await ask('Jesteś Managerem zespołu tworzącego paczkę zwięzłych notatek. Pracujesz po polsku. Zwróć TYLKO obiekt JSON: {"research":[{"focus":"co ustalić, po polsku, krótko","query":"short English web search query"},{"focus":"...","query":"..."}],"files":[{"name":"Folder/file.md","desc":"English, max 8 words","task":"co ma zawierać, po polsku, krótko","query":"short English web search query"}]}. Dokładnie 2 pozycje research o różnych kątach (fakty podstawowe oraz kontekst i przykłady). Od 5 do 10 plików, zawsze w folderach (nazwy po angielsku). Jeśli zapytanie to kategoria (np. Coding, Animals), wybierz do 8 najważniejszych pozycji (np. języki programowania) i dla każdej zrób osobny folder z jednym plikiem, np. Python/overview.md (czym jest, do czego służy, mały przykład, gdzie się uczyć), z własnym query. W innym przypadku grupuj pliki w foldery tematyczne. Bez powtarzania treści między nimi. Dozwolone typy plików: .md .txt .csv .html .py .js. Żadnego tekstu poza JSON.',q,"gemini",2500);
     const o=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1));
     const research=(Array.isArray(o.research)?o.research:[]).filter(r=>r&&r.query).map(r=>({focus:String(r.focus||"fakty"),query:String(r.query)})).slice(0,2);
-    const files=(Array.isArray(o.files)?o.files:[]).filter(f=>f&&f.name&&f.task).map(f=>({name:f.name,desc:String(f.desc||f.name),task:f.task})).slice(0,6);
+    const files=(Array.isArray(o.files)?o.files:[]).filter(f=>f&&f.name&&f.task).map(f=>({name:f.name,desc:String(f.desc||f.name),task:f.task,query:String(f.query||"")})).slice(0,10);
     if(research.length===2&&files.length)return{planned:true,research,files};
     return{...fallback,research:research.length===2?research:fallback.research,files:files.length?files:fallback.files};
   }catch{return fallback}
@@ -207,13 +214,13 @@ async function research(q,job,tools,brain,idx){
   say(idx,"searching “"+job.query.slice(0,50)+"”");
   const found=await Promise.allSettled(tools.map(t=>t(job.query)));
   const refs=found.flatMap(r=>r.status==="fulfilled"?r.value:[]);
-  const raw=refs.map(r=>r.title+": "+(r.text||"").slice(0,600)).join("\n\n").slice(0,3000);
+  const raw=refs.map(r=>r.title+": "+(r.text||"").slice(0,1500)).join("\n\n").slice(0,14000);
   if(!raw){say(idx,"found nothing online","done");return{refs,brief:""}}
   say(idx,"reading "+refs.length+" results");
   let brief;
   try{
-    brief=await ask("Jesteś Badaczem w zespole. Pracujesz po polsku. Twój fokus: "+job.focus+". Z notatek wyszukiwania wypisz tylko najważniejsze fakty dla tego fokusu: maksymalnie 8 krótkich punktów, łącznie do 150 słów. Bez wstępów, ogólników i powtórzeń. Przy każdym fakcie krótko nazwa źródła. "+SAFE,"Zapytanie: "+q+"\n\nNotatki:\n"+raw,brain,500);
-  }catch{brief=raw.slice(0,1200)}
+    brief=await ask("Jesteś Badaczem w zespole. Pracujesz po polsku. Twój fokus: "+job.focus+". Z notatek wyszukiwania wypisz tylko najważniejsze fakty dla tego fokusu: do 30 konkretnych punktów, łącznie do 600 słów, z liczbami, datami, wersjami i przykładami. Bez wstępów, ogólników i powtórzeń. Przy każdym fakcie krótko nazwa źródła. "+SAFE,"Zapytanie: "+q+"\n\nNotatki:\n"+raw,brain,500);
+  }catch{brief=raw.slice(0,5000)}
   say(idx,"done, "+refs.length+" results","done");
   return{refs,brief:brief.trim()};
 }
@@ -236,8 +243,8 @@ $("go").onclick=async()=>{
 
     const files={},jobs=plan.files,used=new Set(["readme.md","sources.md","read-all.html"]);
     for(const job of jobs){
-      let n=String(job.name).replace(/[^\w. -]/g,"-").replace(/^\.+/,"")||"file.md";
-      while(used.has(n.toLowerCase()))n="2-"+n;
+      let n=String(job.name).split("/").map(x=>x.replace(/\bC\+\+/gi,"Cpp").replace(/\bC#/gi,"CSharp").replace(/[^\w. -]/g,"-").replace(/^\.+/,"").trim()).filter(Boolean).slice(-2).join("/")||"file.md";
+      while(used.has(n.toLowerCase()))n=n.replace(/[^/]*$/,"2-$&");
       used.add(n.toLowerCase());job.name=n;
       job.li=mkRow(n,"waiting","wait");$("files").append(job.li);
     }
@@ -245,8 +252,8 @@ $("go").onclick=async()=>{
     // 2. Two Researchers at the same time: Researcher 1 uses the web, Researcher 2 uses reference sources.
     stat("Researchers are searching…");
     const results=await Promise.all([
-      research(q,plan.research[0],[tavily,duck],"openrouter",1),
-      research(q,plan.research[1],[wikiRefs,papers],"groq",2)
+      research(q,plan.research[0],[tavily,duck,stack,github],"gemini",1),
+      research(q,plan.research[1],[wikiFull,wikiRefs,books,papers],"gemini",2)
     ].map((p,i)=>p.catch(()=>{say(i+1,"failed","fail");return{refs:[],brief:""}})));
     progress(35);
     const seen=new Set(),refs=results.flatMap(r=>r.refs).filter(r=>r.url&&!seen.has(r.url)&&seen.add(r.url));
@@ -260,13 +267,26 @@ $("go").onclick=async()=>{
       stat("File creator is writing ("+done+" of "+jobs.length+" done)…");
       const brief="Zapytanie: "+q+"\nPlik: "+job.name+"\nZawartość: "+job.task;
       try{
+        setRow(job.li,"searching","run");
+        let own="";
+        if(job.query){
+          const found=await Promise.allSettled([wikiFull(job.query),tavily(job.query),stack(job.query),books(job.query)]);
+          const hits=found.flatMap(x=>x.status==="fulfilled"?x.value.slice(0,3):[]);
+          const web=found[1].status==="fulfilled"&&found[1].value[0];
+          if(web)try{hits.unshift(await readPage(web))}catch{}
+          job.links=[...new Set(hits.map(h=>h.url).filter(Boolean))];
+          for(const h of hits)if(h.url&&!seen.has(h.url)){seen.add(h.url);refs.push(h)}
+          own=hits.map(h=>h.title+": "+(h.text||"").slice(0,5000)).join("\n\n").slice(0,16000);
+          if(own)own="\n\nWyniki dla tego pliku:\n"+own;
+        }
         setRow(job.li,"writing","run");
-        let text=await ask("Jesteś Twórcą plików w zespole. Dostajesz zwięzłe notatki badaczy po polsku. Napisz zawartość JEDNEGO pliku WYŁĄCZNIE PO ANGIELSKU (kod i identyfikatory bez zmian, komentarze po angielsku). Tylko najważniejsze informacje: krótkie punkty lub zwięzłe zdania. Bez wstępów, podsumowań, frazesów, wypełniaczy i treści powtarzających inne pliki. Odpowiedz samą zawartością pliku. "+SAFE,brief+notes,"gemini",2000);
+        let text=await ask("Jesteś Twórcą plików w zespole. Dostajesz zwięzłe notatki badaczy po polsku. Napisz zawartość JEDNEGO pliku WYŁĄCZNIE PO ANGIELSKU (kod i identyfikatory bez zmian, komentarze po angielsku). Tylko ważne notatki: krótkie nagłówki i zwięzłe punkty, każdy to jeden konkretny fakt do ok. 15 słów. Żadnych akapitów. Zwykle 150-400 słów; przykład kodu tylko krótki. Fakty bierz z notatek i wyników; czego tam nie ma, a nie jesteś pewien, oznacz jako niepewne. Pliki kodu muszą być poprawne. Bez frazesów, wypełniaczy i treści powtarzających inne pliki. Odpowiedz samą zawartością pliku. "+SAFE,brief+notes+own,"gemini",8192);
         if(deep){
           setRow(job.li,"checking","run");
-          try{text=await ask("Jesteś dokładnym recenzentem. Sprawdź szkic względem notatek, popraw błędy i usuń zbędny tekst (waty, powtórzenia, frazesy). Nie dodawaj treści bez pokrycia w notatkach. Odpowiedz samym poprawionym plikiem, po angielsku. "+SAFE,brief+"\n\nSzkic:\n"+text+notes,"gemini",2000)}catch{}
+          try{text=await ask("Jesteś dokładnym recenzentem. Sprawdź szkic względem notatek, popraw błędy i zostaw tylko ważne punkty: bez akapitów, powtórzeń i frazesów. Nie dodawaj treści bez pokrycia w notatkach. Odpowiedz samym poprawionym plikiem, po angielsku. "+SAFE,brief+"\n\nSzkic:\n"+text+notes+own,"openrouter",8192)}catch{}
         }
         files[job.name]=text.trim()+"\n";
+        if(job.links?.length&&/\.(md|txt)$/i.test(job.name))files[job.name]+="\n## Sources searched\n\n"+job.links.map(u=>"- "+u).join("\n")+"\n";
         setRow(job.li,"done","done");
       }catch{setRow(job.li,"failed","fail")}
       done++;

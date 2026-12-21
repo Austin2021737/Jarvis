@@ -299,7 +299,8 @@ body.focus #stage{flex-basis:58vh!important}
 </style>
 </head>
 <body>
-<script>setTimeout(function(){var b=document.getElementById("boot");b&&b.remove()},8000)</script>
+<div id="boot" aria-label="Loading"><div class="bw"><svg class="bo" viewBox="0 0 192 192" fill="none" aria-hidden="true"><path pathLength="1" d="M96 48a42 42 0 1 0 0 84a42 42 0 1 0 0-84"/><path pathLength="1" transform="rotate(-20 96 93)" d="M6 93a90 24 0 0 0 180 0M6 93a90 24 0 0 1 36-18M150 75a90 24 0 0 1 36 18"/><path pathLength="1" d="M27 27v24M15 39h24M171 129v24M159 141h24"/></svg><div class="bn">Gravitational</div><div class="bs"><b>Getting things ready…</b></div><div class="bb"><i></i></div></div></div>
+<script>setTimeout(function(){var b=document.getElementById("boot");if(b){b.classList.add("out");setTimeout(function(){b.remove()},800)}},Math.max(0,3000-performance.now()))</script>
 <script>(function(){var b=document.getElementById("boot");if(!b||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
 var c=document.createElement("canvas"),x=c.getContext("2d"),o=b.querySelector(".bo"),d=Math.min(2,devicePixelRatio||1),P=[],t0=performance.now();c.setAttribute("aria-hidden","true");c.style.cssText="position:absolute;inset:0;width:100%;height:100%";b.prepend(c);
 for(var i=0;i<260;i++)P.push({a:Math.random()*6.283,r:Math.random(),o:.9+Math.random()*.45,s:.8+Math.random()*1.4});
@@ -1919,18 +1920,16 @@ if(cur.msgs.length)setTimeout(()=>show("Welcome back."),700);
   const a=document.activeElement;if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return;
   e.preventDefault();e.stopImmediatePropagation();setFocus(false);inp.focus();inp.value="/";inp.dispatchEvent(new Event("input"))},true);
 
- // ---- boot screen: plays on every load, finishes when the page is ready (min ~1.6s, max ~4s), click or key to skip ----
+ // ---- boot screen: plays on every load, finishes when the page is ready (min 3s, max 6s), no skipping ----
  try{
   const b=document.getElementById("boot");
   if(b){
       const bar=b.querySelector(".bb i"),st=b.querySelector(".bs"),msgs=["Getting things ready…","Finding my notes…","Nearly there…","Ready when you are."];let k=0,done=false,t0=Date.now();
    const say=t=>{st.innerHTML="";const e=document.createElement("b");e.textContent=t;st.appendChild(e)},
    end=()=>{if(done)return;done=true;clearInterval(iv);document.removeEventListener("keydown",end);bar.style.transform="scaleX(1)";say(msgs[3]);setTimeout(()=>{b.classList.add("out");setTimeout(()=>b.remove(),800)},260)},
-   iv=setInterval(()=>{const p=Math.min(.85,(Date.now()-t0)/2400);bar.style.transform="scaleX("+Math.max(.04,p)+")";if(k<2&&Date.now()-t0>(k+1)*800)say(msgs[++k])},120);
-   b.onclick=end;document.addEventListener("keydown",end);
-   const fin=()=>setTimeout(end,Math.max(0,1600-(Date.now()-t0)));
-   document.readyState==="complete"?fin():addEventListener("load",fin,{once:true});
-   setTimeout(end,4000)}
+   iv=setInterval(()=>{const p=Math.min(.85,performance.now()/3000);bar.style.transform="scaleX("+Math.max(.04,p)+")";if(k<2&&performance.now()>(k+1)*1000)say(msgs[++k])},120);
+   
+   setTimeout(end,Math.max(0,3000-performance.now()))}
  }catch(e){}
 })();
 </script>
@@ -4355,13 +4354,6 @@ function size(){const d=devicePixelRatio||1;c.width=innerWidth*d;c.height=innerH
 function run(){x.clearRect(0,0,innerWidth,innerHeight);x.globalCompositeOperation="lighter";P=P.filter(p=>(p.l-=p.f)>0);for(const p of P){const ox=p.x,oy=p.y;p.x+=p.vx;p.y+=p.vy;p.vx*=.94;p.vy*=.94;x.strokeStyle=`rgba(${p.c},${p.l})`;x.lineWidth=p.w*p.l;x.lineCap="round";x.beginPath();x.moveTo(ox-p.vx,oy-p.vy);x.lineTo(p.x,p.y);x.stroke()}if(P.length)requestAnimationFrame(run);else{on=false;x.clearRect(0,0,innerWidth,innerHeight)}}
 function burst(px,py,n,s,f=.035){if(calm)return;for(let i=0;i<n&&P.length<400;i++){const a=Math.random()*6.283,v=s*(.3+Math.random());P.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,f:f+Math.random()*.02,w:2+Math.random()*2,c:col[i%4]})}if(!on){on=true;requestAnimationFrame(run)}}
 const S=(k,v)=>window.SFX&&SFX.ui(k,v);
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button,.ti,.tab");if(!b||b.closest("#sfxb"))return;const t=b.textContent+" "+(b.getAttribute("aria-label")||"")+" "+(b.title||""),px=e.clientX,py=e.clientY;
-if(b.id==="go"){S("whooshes/whoosh-fast-soft",.45);burst(px,py,34,7)}
-else if(/knowledge library/i.test(t)){S("your-sounds/sfx_ui_powerup_sweep",.55);burst(innerWidth/2,innerHeight/2,160,16,.018)}
-else if(/graph/i.test(t)){S("shimmers/shimmer-short-soft",.35);burst(px,py,24,5)}
-else if(/close|✕|delete/i.test(t)){S("pops/pop-small-out",.4)}
-else if(b.matches(".tab,.ti")){S("interface/click-hover-soft",.4)}
-else{S("interface/click-button-soft",.35);burst(px,py,10,3.5,.06)}},true);
 let last=0;document.addEventListener("keydown",e=>{if(!e.target.matches("#inp")||e.repeat||performance.now()-last<60)return;last=performance.now();if(e.key==="Enter")S("keyboard/keyboard-return-soft",.35);else if(e.key===" ")S("keyboard/keyboard-space-soft",.2);else if(e.key.length===1)S("keyboard/keyboard-letter-soft",.18)},true);
 const m=document.getElementById("msgs");if(m)new MutationObserver(l=>{for(const r of l)for(const n of r.addedNodes)if(n.nodeType===1&&n.classList.contains("msg")&&!n.classList.contains("u")&&n.style.animation!=="none")S("pops/pop-medium-bubble",.35)}).observe(m,{childList:true});
 })();</script>
@@ -4416,5 +4408,183 @@ setTimeout(build,400);setTimeout(build,1800);
 const side=$("#sbi");if(side)new MutationObserver(()=>{if(GROUPS.some(g=>g.ids.some(i=>{const b=document.getElementById(i);return b&&!b.closest(".fld")})))build()}).observe(side,{childList:true});
 })();
 </script>
+<style id="gv-plus-css">
+.gvq{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gvq button,#gvp button{font:inherit;color:inherit;background:transparent;border:1px solid rgba(243,234,223,.2);border-radius:10px;padding:7px 11px;cursor:pointer}
+#gvp{width:min(440px,92vw);max-height:80vh;overflow:auto;background:#171310;color:#f3eadf;border:1px solid rgba(243,234,223,.18);border-radius:16px;padding:16px}
+#gvp::backdrop{background:#000a}
+#gvp h4{margin:14px 0 8px}#gvp .g{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+<script id="gv-plus">
+(()=>{
+const $=s=>document.querySelector(s),inp=$("#inp");
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// AI commands: [instruction, flags] (t = needs a topic, l = long answer)
+const AI={
+ translate:["Translate into the language named first (English if none is named); give the translation, then brief notes","t"],
+ email:["Draft a clear, friendly email about this, with a subject line","tl"],
+ quiz:["Ask five quiz questions on this, one at a time, and mark each answer","t"],
+ flashcards:["Make ten question and answer flashcards on this","tl"],
+ interview:["Act as an interviewer for this role: one question at a time, with feedback on each answer","t"],
+ actions:["Turn this into a checklist of actions with owners and dates where given; invent none","t"],
+ "pros-cons":["List the pros and cons, then say what the choice depends on","t"],
+ "study-plan":["Make a realistic study plan for this, week by week","tl"],
+ "next-steps":["Suggest three concrete next steps from this conversation",""]};
+for(const n in AI)SL.C[n]={n,g:"Answer",d:AI[n][0],f:AI[n][1]};
+const find=a=>{if(!a)return"Add a word, for example /find recipe";const q=a.toLowerCase(),r=[];
+ for(const c of convos)for(const m of c.msgs){const i=m.t.toLowerCase().indexOf(q);if(i>=0&&!m.t.startsWith("/"))r.push("- **"+c.title.replace(/\*/g,"")+"**: …"+m.t.slice(Math.max(0,i-50),i+90).replace(/\s+/g," ")+"…")}
+ return r.length?r.length+" match(es) in your saved chats"+(r.length>12?" (first 12 shown)":"")+":\n"+r.slice(0,12).join("\n"):"Nothing found for “"+a+"”."};
+const instr=a=>{if(a==="clear"){sv("gv.instr","");return"Custom instructions cleared."}
+ if(a){sv("gv.instr",a.slice(0,800));return"Saved. I'll send this with every AI request: "+a.slice(0,800)}
+ const c=ld("gv.instr","");return c?"Current instructions: "+c+"\n\nUse /instructions clear to remove them.":"None set. Example: /instructions use British English and keep it short"};
+const save=a=>{const m=/^([a-z0-9-]+)\s+([\s\S]+)$/i.exec(a);if(!m)return"Try: /save standup Summarise my notes as a stand-up update";
+ const P=ld("gv.prompts",{});P[m[1].toLowerCase()]=m[2];sv("gv.prompts",P);return"Saved. Run it with /my "+m[1].toLowerCase()};
+const saved=()=>{const k=Object.keys(ld("gv.prompts",{}));return k.length?"Your saved prompts:\n"+k.map(n=>"- /my "+n).join("\n"):"No saved prompts yet. Create one with /save name your prompt"};
+const LOCAL={find:["Search all your chats",find],instructions:["Set standing instructions for the AI",instr],save:["Save a reusable prompt",save],saved:["List saved prompts",saved]};
+for(const n in LOCAL)SL.C[n]={n,g:"Tools",d:LOCAL[n][0],f:"x"};
+SL.C.my={n:"my",g:"Tools",d:"Run a saved prompt",f:"x"};
+const base=SL.inst;SL.inst=()=>{const c=ld("gv.instr","");return base()+(c?"\nUser's standing instructions: "+c:"")};
+function handle(){const m=/^\/([a-z0-9-]+)(?:\s+([\s\S]*))?$/i.exec(inp.value.trim());if(!m)return false;const n=m[1].toLowerCase(),a=(m[2]||"").trim();
+ if(n==="my"){const P=ld("gv.prompts",{}),[k,...rest]=a.split(/\s+/);if(k&&Object.hasOwn(P,k.toLowerCase())){inp.value="";ask((P[k.toLowerCase()]+" "+rest.join(" ")).trim());return true}
+  inp.value="";addMsg("u","/my "+a);addMsg("a",saved());return true}
+ if(!Object.hasOwn(LOCAL,n))return false;const t=inp.value.trim();inp.value="";addMsg("u",t);addMsg("a",LOCAL[n][1](a));return true}
+const stop=e=>{e.preventDefault();e.stopImmediatePropagation()};
+inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing&&handle())stop(e)},true);
+$("#go").addEventListener("click",e=>{if(handle())stop(e)},true);
+// one-tap follow-ups under the newest reply
+let t=0;const chips=()=>{msgs.querySelectorAll(".gvq").forEach(x=>x.remove());
+ const last=cur.msgs[cur.msgs.length-1],els=msgs.querySelectorAll(".msg.a:not(#typ)"),el=els[els.length-1];
+ if(!el||!last||last.r!=="a"||last.t.length<120)return;
+ const r=document.createElement("div");r.className="gvq";
+ for(const[l,c]of[["Simpler","/eli5"],["Go deeper","/detailed"],["Key points","/tldr"],["Next steps","/next-steps"]]){const b=document.createElement("button");b.type="button";b.textContent=l;b.onclick=()=>{if(!busy)ask(c)};r.append(b)}
+ el.append(r)};
+new MutationObserver(()=>{clearTimeout(t);t=setTimeout(chips,80)}).observe(msgs,{childList:true});chips();
+// Powers panel
+const d=document.body.appendChild(document.createElement("dialog"));d.id="gvp";
+const G=[["Write and learn",["translate","email","quiz","flashcards","interview","study-plan"]],["Think and plan",["pros-cons","actions","plan","brainstorm","factcheck","research"]],["Your stuff",["find","todo","note","save","saved","instructions","backup"]],["Quick tools",["pomodoro","convert","password","stats"]]];
+for(const[h,names]of G){const H=document.createElement("h4"),g=document.createElement("div");H.textContent=h;g.className="g";
+ for(const n of names){const b=document.createElement("button");b.type="button";b.textContent="/"+n;b.title=SL.C[n]?SL.C[n].d:"";b.onclick=()=>{d.close();inp.value="/"+n+" ";inp.focus()};g.append(b)}d.append(H,g)}
+const x=document.createElement("h4"),cl=document.createElement("button");cl.textContent="Close";cl.onclick=()=>d.close();x.append(cl);d.append(x);
+d.addEventListener("keydown",e=>e.stopPropagation());
+const btn=document.createElement("button");btn.id="gvpbtn";btn.className="sbl";btn.textContent="✦ Powers";btn.onclick=()=>{closeSb();d.showModal()};
+const side=$("#sbi");if(side)side.appendChild(btn);
+})();
+</script>
+<style id="gv-chart-css">
+.gvc{margin:10px 0;width:min(100%,560px);position:relative}
+.gvc svg{stroke:none;width:100%!important;height:auto!important;display:block;font-family:inherit;font-size:12px}
+.gvc .bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.gvc .bar>*{font:inherit;color:#f3eadf;background:#171310;border:1px solid rgba(243,234,223,.2);border-radius:9px;padding:6px 9px}
+.gvc table{border-collapse:collapse;font-size:13px;width:100%}.gvc td,.gvc th{border-bottom:1px solid #383838;padding:4px 6px;text-align:left}
+.gvc .tip{font-size:13px;min-height:18px;opacity:.85}
+</style>
+<script id="gv-charts">
+(()=>{
+const C=["#338ced","#e76624","#00a888","#d28e05","#e24d8b","#0aac23","#9887ef","#eb6263"],INK="#efefef",MUT="#9c9c9c",GRID="#383838",BG="#14110f";
+const TYPES=["bar","horizontal","stacked","percent","line","area","pie","donut","radar","scatter","bubble","histogram","funnel","waterfall","gauge","heatmap"];
+const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const F=v=>Math.abs(v)>=1e6?+(v/1e6).toFixed(1)+"M":Math.abs(v)>=1e4?+(v/1e3).toFixed(1)+"k":String(+(+v).toFixed(2));
+const cut=(s,n)=>{s=String(s);return s.length>n?s.slice(0,n-1)+"…":s};
+function norm(o){
+ if(!o||!TYPES.includes(o.type))return null;
+ let S=o.series||(o.data?[{name:"",data:o.data}]:null);if(!Array.isArray(S)||!S.length)return null;
+ const xy=o.type==="scatter"||o.type==="bubble";
+ S=S.slice(0,8).map(s=>({name:String(s.name||""),data:(s.data||[]).slice(0,xy||o.type==="histogram"?500:40).map(v=>xy?(Array.isArray(v)?v.map(Number):[v.x,v.y,v.r].map(Number)):Number(v))}));
+ if(!S.every(s=>s.data.length&&s.data.every(v=>xy?isFinite(v[0])&&isFinite(v[1]):isFinite(v))))return null;
+ const n=Math.max(...S.map(s=>s.data.length));
+ return{type:o.type,title:String(o.title||""),labels:Array.from({length:n},(_,i)=>String((o.labels||[])[i]??i+1)),S}}
+const T=(x,y,s,a="middle",c=MUT,e="")=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" ${e}>${X(s)}</text>`;
+const R=(x,y,w,h,c,tip,op=1)=>`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${Math.max(0,h)}" rx="3" fill="${c}" fill-opacity="${op}" data-tip="${X(tip)}"/>`;
+const P=(cx,cy,r,a)=>[cx+r*Math.sin(a),cy-r*Math.cos(a)];
+function arc(cx,cy,r,r0,a,b){b=Math.min(b,a+6.2831);const l=b-a>Math.PI?1:0,p=P(cx,cy,r,a),q=P(cx,cy,r,b),s=P(cx,cy,r0,b),t=P(cx,cy,r0,a);return`M${p}A${r} ${r} 0 ${l} 1 ${q}L${s}A${r0} ${r0} 0 ${l} 0 ${t}Z`}
+function ticks(lo,hi){if(lo===hi)hi=lo+1;const raw=(hi-lo)/4,m=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].find(k=>k*m>=raw)*m,a=Math.floor(lo/st)*st,o=[];for(let v=a;;v+=st){o.push(+v.toPrecision(12));if(v>=hi-st*1e-6)break}return o}
+function draw(d){
+ const{type:t,S,labels:L}=d,W=360,nm=(s,i)=>s.name||"Series "+(i+1),tip=(i,j)=>(S.length>1?nm(S[i],i)+" · ":"")+L[j]+": "+F(S[i].data[j]);
+ let b="",H=250,leg=S.length>1?S.map(nm):[];
+ const l=42,r=W-10,top=14;let bot=H-28;
+ const axis=(tk,y)=>tk.map(v=>`<path d="M${l} ${y(v)}H${r}" stroke="${GRID}"/>`+T(l-6,y(v)+4,F(v),"end")).join("");
+ const xl=(x,n)=>{const k=Math.ceil(n/7);return L.slice(0,n).map((s,j)=>j%k?"":T(x(j),bot+17,cut(s,Math.max(4,Math.floor(40/Math.ceil(n/k)))))).join("")};
+ if(t==="pie"||t==="donut"||t==="funnel"){
+  const v=S[0].data.map(x=>Math.max(0,x)),sum=v.reduce((a,c)=>a+c,0)||1;
+  let it=v.map((x,j)=>[L[j],x]);if(it.length>8)it=[...it.slice(0,7),["Other",it.slice(7).reduce((a,c)=>a+c[1],0)]];
+  if(t==="funnel"){const max=Math.max(...v)||1,h=Math.min(36,230/it.length);it.forEach(([n,x],j)=>{const w=200*x/max;b+=R(100-w/2,10+j*h,w,h-2,C[0],n+": "+F(x))+T(212,10+j*h+h/2+3,cut(n,14)+"  "+F(x),"start",INK)});H=18+it.length*h;leg=[]}
+  else{let a=0;it.forEach(([n,x],j)=>{const e=a+x/sum*6.28318;if(x>0)b+=`<path d="${arc(180,120,105,t==="donut"?62:0,a,e)}" fill="${C[j]}" stroke="${BG}" stroke-width="2" data-tip="${X(n+": "+F(x)+" ("+(x/sum*100).toFixed(1)+"%)")}"/>`;a=e});
+   if(t==="donut")b+=T(180,125,F(sum),"middle",INK,'font-size="20"');leg=it.map(([n,x])=>n+" "+Math.round(x/sum*100)+"%");H=235}}
+ else if(t==="gauge"){const v=S[0].data[0],max=S[0].data[1]>0?S[0].data[1]:100,f=Math.max(0,Math.min(1,v/max)),a=-Math.PI/2;
+  b+=`<path d="${arc(180,150,125,88,a,-a)}" fill="${GRID}"/><path d="${arc(180,150,125,88,a,a+Math.PI*f+1e-4)}" fill="${C[0]}"/>`+T(180,140,F(v),"middle",INK,'font-size="30"')+T(180,165,"of "+F(max));H=180;leg=[]}
+ else if(t==="radar"){const n=L.length,max=Math.max(1e-9,...S.flatMap(s=>s.data)),pt=(j,v)=>P(180,125,90*Math.max(0,v)/max,j/n*6.28318);
+  for(let k=1;k<=4;k++)b+=`<polygon points="${L.map((_,j)=>pt(j,max*k/4))}" fill="none" stroke="${GRID}"/>`;
+  L.forEach((s,j)=>{const a=j/n*6.28318,p=P(180,125,104,a);b+=T(p[0],p[1]+4,cut(s,12),Math.abs(Math.sin(a))<.3?"middle":Math.sin(a)>0?"start":"end")});
+  S.forEach((s,i)=>{b+=`<polygon points="${s.data.map((v,j)=>pt(j,v))}" fill="${C[i]}" fill-opacity=".15" stroke="${C[i]}" stroke-width="2"/>`+s.data.map((v,j)=>`<circle cx="${pt(j,v)[0]}" cy="${pt(j,v)[1]}" r="4" fill="${C[i]}" data-tip="${X(tip(i,j))}"/>`).join("")});H=240}
+ else if(t==="heatmap"){const all=S.flatMap(s=>s.data),lo=Math.min(...all),hi=Math.max(...all),n=L.length,cw=(r-70)/n,ch=30;
+  S.forEach((s,i)=>{b+=T(64,10+i*ch+19,cut(nm(s,i),10),"end");s.data.forEach((v,j)=>{b+=R(70+j*cw+1,10+i*ch+1,cw-2,ch-2,C[0],tip(i,j),.12+.88*(hi>lo?(v-lo)/(hi-lo):1));if(cw>30)b+=T(70+j*cw+cw/2,10+i*ch+19,F(v),"middle",INK)})});
+  bot=10+S.length*ch;b+=xl(j=>70+j*cw+cw/2,n);H=bot+28;leg=[]}
+ else if(t==="scatter"||t==="bubble"){const pts=S.flatMap(s=>s.data),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),tx=ticks(Math.min(...xs),Math.max(...xs)),ty=ticks(Math.min(...ys),Math.max(...ys)),rm=Math.max(1,...pts.map(p=>p[2]||0));
+  const x=v=>l+(v-tx[0])/(tx.at(-1)-tx[0])*(r-l),y=v=>bot-(v-ty[0])/(ty.at(-1)-ty[0])*(bot-top);
+  b+=axis(ty,y)+tx.map(v=>T(x(v),bot+17,F(v))).join("");
+  S.forEach((s,i)=>s.data.forEach(p=>{b+=`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="${t==="bubble"?4+16*Math.sqrt(Math.max(0,p[2]||0)/rm):4}" fill="${C[i]}" fill-opacity="${t==="bubble"?.65:1}" stroke="${BG}" data-tip="${X((S.length>1?nm(s,i)+" · ":"")+"x "+F(p[0])+", y "+F(p[1])+(p[2]?", size "+F(p[2]):""))}"/>`}))}
+ else if(t==="horizontal"){const n=L.length,all=S.flatMap(s=>s.data),lo=Math.min(0,...all),hi=Math.max(0,...all)||1,bh=Math.max(8,Math.min(18,24/S.length)),g=bh*S.length+10,x=v=>100+(v-lo)/(hi-lo)*210;
+  L.forEach((s,j)=>{b+=T(94,8+j*g+g/2,cut(s,13),"end");S.forEach((q,i)=>{const v=q.data[j];if(v===undefined)return;const y=8+j*g+i*bh;b+=R(Math.min(x(0),x(v)),y,Math.abs(x(v)-x(0)),bh-2,C[i],tip(i,j))+(S.length<2?T(Math.max(x(0),x(v))+5,y+bh/2+3,F(v),"start",INK):"")})});H=14+n*g}
+ else{
+  let data=S,labs=L;
+  if(t==="histogram"){const v=S[0].data,lo=Math.min(...v),hi=Math.max(...v),k=Math.min(12,Math.max(4,Math.ceil(Math.sqrt(v.length)))),w=(hi-lo)/k||1,c=Array(k).fill(0);v.forEach(q=>c[Math.min(k-1,Math.floor((q-lo)/w))]++);data=[{name:"Count",data:c}];labs=c.map((_,j)=>F(lo+j*w));leg=[]}
+  const n=labs.length,stack=t==="stacked"||t==="percent",sum=j=>data.reduce((a,s)=>a+Math.max(0,s.data[j]||0),0);
+  let run=0;const wf=t==="waterfall"?data[0].data.map(v=>[run,run+=v]):null;
+  const vals=wf?wf.flat():t==="percent"?[0,100]:stack?labs.map((_,j)=>sum(j)):data.flatMap(s=>s.data);
+  const line=t==="line"||t==="area",lo=line&&t!=="area"?Math.min(...vals):Math.min(0,...vals),tk=ticks(lo,Math.max(line?-Infinity:0,...vals)),y=v=>bot-(v-tk[0])/(tk.at(-1)-tk[0])*(bot-top),band=(r-l)/n,x=j=>l+band*(j+.5);
+  b+=axis(tk,y);
+  if(line)data.forEach((s,i)=>{const p=s.data.map((v,j)=>[x(j),y(v)]);if(t==="area")b+=`<path d="M${p[0][0]} ${y(0)}L${p.join("L")}L${p.at(-1)[0]} ${y(0)}Z" fill="${C[i]}" fill-opacity=".2"/>`;
+   b+=`<polyline points="${p.join(" ")}" fill="none" stroke="${C[i]}" stroke-width="2"/>`+p.map((q,j)=>`<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${C[i]}" data-tip="${X(tip(i,j))}"/>`).join("")});
+  else if(wf)wf.forEach(([a,c],j)=>{b+=R(x(j)-band*.35,y(Math.max(a,c)),band*.7,Math.abs(y(a)-y(c)),c>=a?C[0]:C[7],L[j]+": "+(c>=a?"+":"")+F(c-a)+" → "+F(c))});
+  else labs.forEach((s,j)=>{let base=0;data.forEach((q,i)=>{let v=q.data[j];if(v===undefined)return;
+    if(stack){v=Math.max(0,v);if(t==="percent")v=v/(sum(j)||1)*100;b+=R(x(j)-band*.35,y(base+v),band*.7,y(base)-y(base+v)-2,C[i],tip(i,j));base+=v}
+    else{const w=(t==="histogram"?band-2:band*.75)/data.length;b+=R(x(j)-w*data.length/2+i*w,Math.min(y(v),y(0)),w-(data.length>1?2:0),Math.abs(y(v)-y(0)),C[i],t==="histogram"?"from "+s+": "+v:tip(i,j));if(data.length===1&&n<=8)b+=T(x(j),Math.min(y(v),y(0))-4,F(v),"middle",INK)}})});
+  const k=Math.ceil(n/7);b+=labs.map((s,j)=>j%k?"":T(x(j),bot+17,cut(s,Math.max(4,Math.floor(40/Math.ceil(n/k)))))).join("")}
+ if(t==="waterfall")leg=[];
+ const head=d.title?T(8,18,cut(d.title,44),"start",INK,'font-size="15" font-weight="600"'):"",off=d.title?30:0;
+ let lx=8,ly=off+H+14,lg="";leg.forEach((s,i)=>{s=cut(s,24);const w=s.length*6.6+28;if(lx+w>W){lx=8;ly+=18}lg+=`<rect x="${lx}" y="${ly-9}" width="10" height="10" rx="2" fill="${C[i%8]}"/>`+T(lx+15,ly,s,"start",INK);lx+=w});
+ const h=leg.length?ly+10:off+H;
+ return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${h}" width="${W*2}" height="${h*2}" font-family="sans-serif" font-size="12" role="img" aria-label="${X(d.title||t+" chart")}"><rect width="${W}" height="${h}" rx="10" fill="${BG}"/>${head}<g transform="translate(0 ${off})">${b}</g>${lg}</svg>`}
+function fits(d){const xy=["scatter","bubble"].includes(d.type);return TYPES.filter(t=>xy?t==="scatter"||t==="bubble":!["scatter","bubble"].includes(t)&&(d.S.length>1?!["pie","donut","funnel","waterfall","gauge","histogram"].includes(t):!["stacked","percent","heatmap"].includes(t)&&(t!=="gauge"||d.labels.length<3)))}
+function table(d){const xy=d.S[0].data[0]instanceof Array;return"<table>"+(xy?"<tr><th>Series</th><th>x, y</th></tr>"+d.S.map(s=>`<tr><td>${X(s.name)}</td><td>${s.data.map(p=>"("+p.join(", ")+")").join(" ")}</td></tr>`).join(""):"<tr><th></th>"+d.S.map(s=>`<th>${X(s.name||"Value")}</th>`).join("")+"</tr>"+d.labels.map((l,j)=>`<tr><th>${X(l)}</th>${d.S.map(s=>`<td>${s.data[j]??""}</td>`).join("")}</tr>`).join(""))+"</table>"}
+function png(svg){const u=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"})),im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.width;c.height=im.height;c.getContext("2d").drawImage(im,0,0);URL.revokeObjectURL(u);c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="chart.png";a.click()})};im.src=u}
+function mount(pre){
+ let d;try{d=norm(JSON.parse((pre.querySelector("code")||pre).textContent))}catch(e){return}if(!d)return;
+ const w=document.createElement("div");w.className="gvc";w.innerHTML='<div class="v"></div><div class="tip" aria-live="polite"></div><div class="bar"><select aria-label="Chart type"></select><button type="button">Save PNG</button><button type="button">Data</button></div><div class="tb" hidden></div>';
+ const[v,tp,bar,tb]=w.children,[sel,save,dat]=bar.children;let svg;
+ const go=()=>{v.innerHTML=svg=draw(d);tp.textContent=""};
+ for(const t of new Set([d.type,...fits(d)])){const o=document.createElement("option");o.textContent=t;sel.append(o)}
+ sel.value=d.type;sel.onchange=()=>{d.type=sel.value;go()};save.onclick=()=>png(svg);tb.innerHTML=table(d);dat.onclick=()=>{tb.hidden=!tb.hidden};
+ v.onpointermove=v.onclick=e=>{const s=e.target.getAttribute("data-tip");if(s)tp.textContent=s};
+ go();pre.replaceWith(w)}
+const scan=()=>msgs.querySelectorAll(".msg.a pre").forEach(mount);
+new MutationObserver(scan).observe(msgs,{childList:true,subtree:true});scan();
+// keep chart blocks from AI replies (the normal reply cleaner would drop them)
+const RE=/```chart[ \t]*\n[\s\S]*?```/g,sr=splitReply,rp=reply;
+splitReply=raw=>sr(raw.replace(RE," "));
+reply=(text,a,raw,extra)=>{const c=String(raw||"").match(RE);rp(text,a,raw,(c?"\n"+c.join("\n"):"")+(extra||""))};
+const inst=SL.inst;SL.inst=()=>{const u=[...cur.msgs].reverse().find(m=>m.r==="u");
+ return inst()+(u&&/chart|graph|plot|histogram|heatmap|visuali[sz]/i.test(u.t)?'\nCHARTS: to show a chart here, do not write plotting code. Add one short sentence, then a fenced block starting ```chart containing strict JSON: {"type":"'+TYPES.join("|")+'","title":"","labels":[],"series":[{"name":"","data":[numbers]}]}. scatter data is [[x,y]], bubble [[x,y,size]], gauge data [value,max]. Never invent real-world figures; if you use example numbers, say so and put "example" in the title.':"")};
+// /chart draws your own numbers without using the AI
+function parse(a){const m=/^([a-z]+)\s+([\s\S]+)$/i.exec(a);if(!m)return null;const type=m[1].toLowerCase();if(!TYPES.includes(type))return null;
+ let body=m[2].trim(),labels=[],series=[];
+ if(type==="scatter"||type==="bubble"){const p=body.split(/[;\n]/).map(s=>s.trim().split(/[\s,]+/).map(Number));if(p.some(q=>q.length<2||q.some(n=>!isFinite(n))))return null;series=[{name:"",data:p}]}
+ else if(type==="histogram"||type==="gauge"){const v=body.split(/[\s,;]+/).map(Number);if(v.some(n=>!isFinite(n)))return null;series=[{data:v}]}
+ else for(const part of body.split(/[;\n]/).filter(s=>s.trim())){const h=/^\s*([^:,]+):([\s\S]+)$/.exec(part),name=h?h[1].trim():"",items=(h?h[2]:part).split(","),data=[];
+  for(let j=0;j<items.length;j++){const k=/^\s*(.*?)[\s=]*(-?\d+(?:\.\d+)?)\s*$/.exec(items[j]);if(!k)return null;if(k[1])labels[j]=k[1].replace(/[\s=]+$/,"");data.push(+k[2])}series.push({name,data})}
+ return series.length?{type,labels,series}:null}
+const HELP="Draw your own numbers:\n- /chart pie Rent 900, Food 300, Travel 120\n- /chart line 2025: Jan 5, Feb 7; 2026: Jan 6, Feb 9\n- /chart scatter 1 2; 3 5; 4 4\n\nTypes: "+TYPES.join(", ")+".\nOr just ask me in words, e.g. \u201cchart the planets by diameter\u201d.";
+SL.C.chart={n:"chart",g:"Tools",d:"Draw a chart from your numbers",f:"x"};
+const inp=document.querySelector("#inp");
+function handle(){const m=/^\/chart(?:\s+([\s\S]*))?$/i.exec(inp.value.trim());if(!m)return false;const a=(m[1]||"").trim(),o=parse(a),t=inp.value.trim();inp.value="";
+ if(o){addMsg("u",t);addMsg("a","```chart\n"+JSON.stringify(o)+"\n```")}else if(a){ask("Make a chart: "+a)}else{addMsg("u",t);addMsg("a",HELP)}return true}
+const stop=e=>{e.preventDefault();e.stopImmediatePropagation()};
+inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing&&handle())stop(e)},true);
+document.querySelector("#go").addEventListener("click",e=>{if(handle())stop(e)},true);
+const g=document.querySelector("#gvp .g:last-of-type");if(g){const b=document.createElement("button");b.type="button";b.textContent="/chart";b.onclick=()=>{document.querySelector("#gvp").close();inp.value="/chart ";inp.focus()};g.append(b)}
+window.GVC={TYPES,norm,draw,parse,fits};
+})();
+</script>
+<style id="gv-boot-guard">#boot{animation:gvbootgone .5s 3s forwards}@keyframes gvbootgone{to{opacity:0;visibility:hidden;pointer-events:none}}</style>
 </body>
 </html>

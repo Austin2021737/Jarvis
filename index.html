@@ -620,11 +620,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background:ur
   {id:"groq",n:"Groq",s:"Fast inference",d:"groq.com",list:[
    {m:"openai/gpt-oss-120b",n:"GPT-OSS 120B",s:"OpenAI, reasoning",d:"openai.com"},
    {m:"openai/gpt-oss-20b",n:"GPT-OSS 20B",s:"OpenAI, compact",d:"openai.com"},
-   {m:"llama-3.3-70b-versatile",n:"Llama 3.3 70B",s:"Meta, general",d:"llama.com"},
-   {m:"llama-3.1-8b-instant",n:"Llama 3.1 8B",s:"Meta, fastest",d:"llama.com"},
-   {m:"meta-llama/llama-4-scout-17b-16e-instruct",n:"Llama 4 Scout",s:"Meta",d:"llama.com"},
    {m:"qwen/qwen3.6-27b",n:"Qwen3.6 27B",s:"Alibaba",d:"qwen.ai"},
-   {m:"qwen/qwen3-32b",n:"Qwen3 32B",s:"Alibaba",d:"qwen.ai"},
    {m:"groq/compound",n:"Compound",s:"With web search",d:"groq.com"},
    {m:"groq/compound-mini",n:"Compound Mini",s:"With web search",d:"groq.com"}]},
   {id:"openrouter",n:"OpenRouter",s:"Free models",d:"openrouter.ai",list:[
@@ -4585,6 +4581,20 @@ const g=document.querySelector("#gvp .g:last-of-type");if(g){const b=document.cr
 window.GVC={TYPES,norm,draw,parse,fits};
 })();
 </script>
+<script id="gv-fallback">
+(()=>{
+// If the server's default providers all fail, retry once asking Groq for a model that still exists.
+const DEAD=/^(llama-3\.3-70b-versatile|llama-3\.1-8b-instant|meta-llama\/llama-4-scout-17b-16e-instruct|qwen\/qwen3-32b)$/;
+if(DEAD.test(ORM)){ORM="";LW("jv_orm","")}
+const real=window.fetch.bind(window);
+window.fetch=async(u,o)=>{const r=await real(u,o);
+ if(u!==SHARED_URL||!o||o.method!=="POST"||r.status<500)return r;
+ let b;try{b=JSON.parse(o.body)}catch(e){return r}
+ if(!b.messages||b.image)return r;
+ try{const again=await real(u,{...o,body:JSON.stringify({...b,brain:"groq",model:"openai/gpt-oss-120b"})});return again.ok?again:r}catch(e){return r}};
+})();
+</script>
+<style id="gv-version">#boot::after{content:"v1.1";position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;font:600 15px/1 system-ui,sans-serif;color:#e6d38a}</style>
 <style id="gv-boot-guard">#boot{animation:gvbootgone .5s 3s forwards}@keyframes gvbootgone{to{opacity:0;visibility:hidden;pointer-events:none}}</style>
 </body>
 </html>

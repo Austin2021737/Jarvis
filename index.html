@@ -4594,7 +4594,21 @@ window.fetch=async(u,o)=>{const r=await real(u,o);
  try{const again=await real(u,{...o,body:JSON.stringify({...b,brain:"groq",model:"openai/gpt-oss-120b"})});return again.ok?again:r}catch(e){return r}};
 })();
 </script>
-<style id="gv-version">#boot::after{content:"v1.1";position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;font:600 15px/1 system-ui,sans-serif;color:#e6d38a}</style>
+<style id="gv-version">#boot::after{content:"v1.2";position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;font:600 15px/1 system-ui,sans-serif;color:#e6d38a}</style>
+<style id="gv-roomy-css">
+/* once a chat has started, give the space above it to the messages */
+body:has(#wel[hidden]) #stage{height:auto!important;min-height:0!important;flex:0 0 auto!important;margin:0!important;padding-block:0!important}
+body:has(#wel[hidden]) #say{min-height:0!important;height:auto!important;margin:0!important;padding-block:2px!important}
+body:has(#wel[hidden]) #cap{min-height:0!important;margin:0!important;padding-block:0!important;font-size:14px!important;line-height:1.4!important;max-height:4.2em;overflow:auto}
+body:has(#wel[hidden]) #timers{position:static!important;transform:none!important;margin:0 auto!important;justify-content:center}
+body:has(#wel[hidden]) #cap:empty,body.gv-dup #say{display:none!important}
+</style>
+<script id="gv-roomy">
+(()=>{const c=document.querySelector("#cap"),n=s=>s.replace(/[*`#\s]/g,"");
+// hide the top caption when it only repeats the newest reply; errors and status lines stay
+const check=()=>{const last=cur.msgs[cur.msgs.length-1],t=n(c.textContent).slice(0,30);document.body.classList.toggle("gv-dup",!!t&&!!last&&last.r==="a"&&n(last.t).startsWith(t))};
+for(const e of[c,msgs])new MutationObserver(check).observe(e,{childList:true,subtree:true,characterData:true});check()})();
+</script>
 <style id="gv-boot-guard">#boot{animation:gvbootgone .5s 3s forwards}@keyframes gvbootgone{to{opacity:0;visibility:hidden;pointer-events:none}}</style>
 </body>
 </html>

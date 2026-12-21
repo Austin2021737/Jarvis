@@ -4365,5 +4365,56 @@ else{S("interface/click-button-soft",.35);burst(px,py,10,3.5,.06)}},true);
 let last=0;document.addEventListener("keydown",e=>{if(!e.target.matches("#inp")||e.repeat||performance.now()-last<60)return;last=performance.now();if(e.key==="Enter")S("keyboard/keyboard-return-soft",.35);else if(e.key===" ")S("keyboard/keyboard-space-soft",.2);else if(e.key.length===1)S("keyboard/keyboard-letter-soft",.18)},true);
 const m=document.getElementById("msgs");if(m)new MutationObserver(l=>{for(const r of l)for(const n of r.addedNodes)if(n.nodeType===1&&n.classList.contains("msg")&&!n.classList.contains("u")&&n.style.animation!=="none")S("pops/pop-medium-bubble",.35)}).observe(m,{childList:true});
 })();</script>
+<style id="gv-folders-css">
+#sbi>.fld{order:4;display:flex;flex-direction:column;gap:2px}
+.fld>.fh{cursor:pointer;background:none;border:0;font:inherit;text-align:left}
+.fld>.fh .chv{margin-left:auto;width:16px;height:16px;transition:transform .2s;opacity:.7}
+.fld.open>.fh .chv{transform:rotate(90deg)}
+.fld>.fb{display:none;flex-direction:column;gap:2px;margin:0 0 4px 18px;padding-left:8px;border-left:1px solid rgba(243,234,223,.1)}
+.fld.open>.fb{display:flex}
+</style>
+<script id="gv-folders">
+(function(){
+const $=s=>document.querySelector(s);
+const IC={
+usage:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+res:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+tools:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.5 2.5-2.2-.5-.5-2.2z"/></svg>',
+up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
+chv:'<svg class="chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'};
+const GROUPS=[
+ {k:"usage",name:"Usage",icon:IC.usage,ids:["lubtn","tdbtn"]},
+ {k:"res",name:"Resources",icon:IC.res,ids:["klbtn","lib"]},
+ {k:"tools",name:"Tools",icon:IC.tools,ids:["upbtn","wbbtn","ex"]}];
+function ensureUpload(){
+ if($("#upbtn"))return;
+ const b=document.createElement("button");b.id="upbtn";b.className="sbl";b.innerHTML=IC.up+"Upload file";
+ b.onclick=()=>{const f=$("#pic");if(f)f.click();if(typeof closeSb==="function")closeSb()};
+ const side=$("#sbi");if(side)side.appendChild(b)}
+function build(){
+ const side=$("#sbi");if(!side)return;
+ ensureUpload();
+ for(const g of GROUPS){
+  let f=side.querySelector(':scope>.fld[data-k="'+g.k+'"]');
+  if(!f){
+   f=document.createElement("div");f.className="fld";f.dataset.k=g.k;
+   const h=document.createElement("button");h.className="sbl fh";h.type="button";h.innerHTML=g.icon+g.name+IC.chv;
+   const bd=document.createElement("div");bd.className="fb";
+   f.append(h,bd);
+   let on=false;try{on=localStorage.getItem("gv.fld."+g.k)==="1"}catch(e){}
+   if(on)f.classList.add("open");
+   h.onclick=()=>{f.classList.toggle("open");try{localStorage.setItem("gv.fld."+g.k,f.classList.contains("open")?"1":"0")}catch(e){}};
+   const first=g.ids.map(i=>document.getElementById(i)).find(Boolean);
+   if(first&&first.parentNode===side)side.insertBefore(f,first);else side.appendChild(f)}
+  const bd=f.querySelector(":scope>.fb");
+  for(const id of g.ids){const b=document.getElementById(id);if(b)bd.appendChild(b)}}
+ const fl=GROUPS.map(g=>side.querySelector(':scope>.fld[data-k="'+g.k+'"]')).filter(Boolean);
+ if(fl.length){const an=document.createComment("");side.insertBefore(an,fl.reduce((a,b)=>a.compareDocumentPosition(b)&4?a:b));fl.forEach(f=>side.insertBefore(f,an));an.remove()}
+}
+build();
+setTimeout(build,400);setTimeout(build,1800);
+const side=$("#sbi");if(side)new MutationObserver(()=>{if(GROUPS.some(g=>g.ids.some(i=>{const b=document.getElementById(i);return b&&!b.closest(".fld")})))build()}).observe(side,{childList:true});
+})();
+</script>
 </body>
 </html>

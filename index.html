@@ -2283,9 +2283,8 @@ const log=(k,m)=>{S.log.push({t:Date.now(),k,m:String(m).slice(0,240)});if(S.log
 // ---- registry: strict parent-child, dynamic subagents ----
 function mk(role,key,name,parent,tier){const a={id:role+"-"+key+"-"+uid2(),role,key,name,parent:parent&&parent.id||null,kids:[],status:"idle",tier,model:"",used:0,budget:0,calls:0,task:"",born:Date.now(),last:Date.now()};A.set(a.id,a);if(parent)parent.kids.push(a.id);return a}
 const byKey=(k,p)=>[...A.values()].find(a=>a.key===k&&(!p||a.parent===p.id));
-function boot(){if(A.size)return;const sup=mk("supreme","supreme","Supreme Overlord",null,"deep"),ov={};
- for(const[k,n]of[["strategy","Strategy Overlord"],["architecture","Architecture Overlord"],["quality","Quality Overlord"]])ov[k]=mk("overlord",k,n,sup,"deep");
- for(const[k,[n,o,t]]of Object.entries(TK))mk("tasker",k,n+" Tasker",ov[o],t)}
+function boot(){if(A.size)return;const sup=mk("supreme","supreme","Manager",null,"deep");
+ for(const[k,[n,o,t]]of Object.entries(TK))mk("tasker",k,n+" Tasker",sup,t)}
 function spawn(kind,tk){let a=[...A.values()].find(x=>x.role==="subagent"&&x.key===kind&&x.status==="idle"&&x.parent===tk.id);
  if(a)S.stat.reused++;else if(a=[...A.values()].find(x=>x.role==="subagent"&&x.key===kind&&x.status==="idle")){const o=A.get(a.parent);if(o)o.kids=o.kids.filter(i=>i!==a.id);a.parent=tk.id;tk.kids.push(a.id);S.stat.adopted++;log("spawn","Adopted idle "+a.name+" into "+tk.name)}
  else{a=mk("subagent",kind,SA[kind][0],tk,SA[kind][1]);S.stat.spawned++;log("spawn",a.name+" created under "+tk.name)}
@@ -2327,7 +2326,7 @@ async function doItem(M,t,tk,it,attempt,note){const kind=SA[it.kind]?it.kind:"su
  try{if(kind==="testrunner")return localTest(M,t);if(kind==="filecreator")return localFiles(M,t,it);
   const who=attempt>=2?tk:ag;who.budget=Math.round(alloc(who.role,t.cx)*(1+attempt*.8));who.task=ag.task;
   let extra="";if(kind==="webresearcher"||kind==="factchecker")extra="\nSearch results:\n"+await WEB.run([{k:"search",a:String(it.do).slice(0,150)}],M.ctl.signal,[]);
-  const ctx=recall(it.do+" "+t.title,Math.round(TIER[who.role][1]*ratio(CTX[who.role],t.cx))),usr="Task: "+it.do+(it.file?"\nFile: "+it.file:"")+(note?"\nPrevious attempt was rejected: "+note:"")+(dsum(M,t)?"\nInputs from earlier tasks:\n"+dsum(M,t):"")+(ctx?"\nProject notes:\n"+ctx:"")+extra,
+  const ctx=recall(it.do+" "+t.title,Math.round(TIER[who.role][1]*ratio(CTX[who.role],t.cx))),usr="Project brief:\n"+String(M.goal).slice(0,3000)+"\n\nTask: "+it.do+(it.file?"\nFile: "+it.file:"")+(note?"\nPrevious attempt was rejected: "+note:"")+(dsum(M,t)?"\nInputs from earlier tasks:\n"+dsum(M,t):"")+(ctx?"\nProject notes:\n"+ctx:"")+extra,
    sys="You are the "+(SA[kind][0])+" in a nanobot workforce, working for the "+tk.name+". "+SA[kind][2]+" Reply with the result only, no greeting. Put code in fenced blocks whose info string is the language then the file path, e.g. ```javascript src/app.js. Stay within about "+who.budget+" tokens."+(notes(who)?" Lessons: "+notes(who):"");
   const r=await llm(who,sys,usr,who.budget,{boost:attempt>=1?1:0});return r.text+(r.trunc?"\n[truncated]":"")}
  finally{release(ag)}}
@@ -2349,26 +2348,17 @@ const CAT="Taskers: "+Object.keys(TK).join(", ")+". Subagent kinds: "+Object.key
 const fallbackPlan=g=>{const l=g.toLowerCase(),tk=/research|find out|compare|news/.test(l)?"research":/image|logo|poster/.test(l)?"design":"coding",kind=tk==="research"?"webresearcher":tk==="design"?"imagecreator":"javascript";return{tasks:[{id:"t1",title:g.slice(0,60),tasker:tk,dep:[],cx:.5,work:[{kind,do:g}]}]}};
 const bud=g=>{const m=g.match(/\bbudget\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(k)?\b/i);return m?Math.max(2000,Math.min(5e5,Math.round(+m[1]*(m[2]?1e3:1)))):0};
 async function mission(goal,bud0){boot();if(S.m&&S.m.state==="running")return"A mission is already running. Say cancel mission to stop it.";
- const M=S.m={id:uid2(),goal,state:"running",phase:"Supreme Overlord is reading the request",t0:Date.now(),budget:bud0||bud(goal)||SET.budget,spent:0,calls:0,errors:0,retries:0,tasks:[],files:{},ctl:new AbortController(),final:""};S.log=[];log("start",goal.slice(0,120));paint();
- const sup=byKey("supreme"),ov=k=>byKey(k),all=[...A.values()];all.forEach(a=>{a.used=0;a.calls=0;a.model=""});sup.budget=alloc("supreme",.5);
- try{let ch=jx((await llm(sup,"You are the Supreme Overlord of a nanobot workforce. Understand the request. Reply ONLY JSON: {\"objective\":\"one sentence\",\"cx\":0..1 complexity,\"technical\":true if it needs software architecture,\"notes\":\"constraints, max 30 words\"}.",goal+"\n"+CAT,300)).text)||{};
-  const cx=Math.max(.1,Math.min(1,+ch.cx||.5));M.cx=cx;if(ch.objective)remember("Objective: "+ch.objective+(ch.notes?". "+ch.notes:""),"objective",sup.name,true);
-  M.phase="Strategy Overlord is planning";paint();const st=ov("strategy");st.budget=alloc("overlord",cx);
-  let plan=jx((await llm(st,"You are the Strategy Overlord. Split the goal into the FEWEST tasks that do it well (max 5, max 3 work items each). Reply ONLY JSON: {\"tasks\":[{\"id\":\"t1\",\"title\":\"\",\"tasker\":\"\",\"dep\":[],\"cx\":0.1-1,\"work\":[{\"kind\":\"\",\"do\":\"self-contained instruction\",\"file\":\"optional path\"}]}]}. Independent tasks run in parallel. Put testing after coding with testrunner. "+CAT,"Goal: "+goal+"\nObjective: "+(ch.objective||"")+"\nNotes: "+(ch.notes||""),Math.min(1400,alloc("overlord",cx)+400))).text);
+ const M=S.m={id:uid2(),goal,state:"running",phase:"Manager is reading the request",t0:Date.now(),budget:bud0||bud(goal)||SET.budget,spent:0,calls:0,errors:0,retries:0,tasks:[],files:{},ctl:new AbortController(),final:""};S.log=[];log("start",goal.slice(0,120));paint();
+ const sup=byKey("supreme"),all=[...A.values()];all.forEach(a=>{a.used=0;a.calls=0;a.model=""});sup.budget=alloc("supreme",.5);
+ try{const cx=M.cx=.6;M.phase="Manager is planning";paint();
+  let plan=jx((await llm(sup,"You are the Manager of a nanobot workforce. Split the goal into the FEWEST tasks that do it well (max 5, max 3 work items each). Reply ONLY JSON: {\"tasks\":[{\"id\":\"t1\",\"title\":\"\",\"tasker\":\"\",\"dep\":[],\"cx\":0.1-1,\"work\":[{\"kind\":\"\",\"do\":\"self-contained instruction\",\"file\":\"optional path\"}]}]}. Independent tasks run in parallel. Put testing after coding with testrunner. "+CAT,"Goal: "+goal,1400)).text);
   if(!plan||!Array.isArray(plan.tasks)||!plan.tasks.length){log("retry","Plan was not valid JSON; using a local fallback plan");plan=fallbackPlan(goal)}
   M.tasks=plan.tasks.slice(0,5).map((t,i)=>({id:String(t.id||"t"+(i+1)),title:String(t.title||"Task "+(i+1)).slice(0,80),tasker:TK[t.tasker]?t.tasker:"coding",dep:Array.isArray(t.dep)?t.dep.map(String):[],cx:Math.max(.1,Math.min(1,+t.cx||cx)),work:(Array.isArray(t.work)&&t.work.length?t.work:[{kind:"summariser",do:t.title}]).slice(0,3).map(w=>({kind:SA[w.kind]?w.kind:"summariser",do:String(w.do||t.title).slice(0,600),file:w.file&&String(w.file).slice(0,80)})),state:"pending",attempts:0,issues:[],result:""}));
   const ids=new Set(M.tasks.map(t=>t.id));M.tasks.forEach(t=>t.dep=t.dep.filter(d=>ids.has(d)&&d!==t.id));
-  if(ch.technical||M.tasks.some(t=>["coding","integration","3d"].includes(t.tasker))){M.phase="Architecture Overlord is designing";paint();const ar=ov("architecture");ar.budget=alloc("overlord",cx);
-   const r=await llm(ar,"You are the Architecture Overlord. In under 150 words, define the file layout, interfaces and technology choices the taskers must follow. Plain text.","Goal: "+goal+"\nTasks: "+M.tasks.map(t=>t.title).join("; "),Math.min(700,alloc("overlord",cx)));remember("Architecture: "+r.text,"architecture code file interface",ar.name,true)}
   M.phase="Taskers are executing";paint();await schedule(M);
   const done=M.tasks.filter(t=>t.state==="done"),sig=M.tasks.length>1||cx>=.5||Object.keys(M.files).length>0;
-  if(done.length&&sig&&M.spent<M.budget*.9&&!M.ctl.signal.aborted){M.phase="Quality Overlord is reviewing";paint();const q=ov("quality");q.budget=alloc("overlord",cx);
-   const rv=jx((await llm(q,"You are the Quality Overlord. Review the deliverables against the goal. Reply ONLY JSON: {\"ok\":true|false,\"issues\":[{\"task\":\"id\",\"fix\":\"specific instruction\"}],\"verdict\":\"max 20 words\"}. Only flag real defects.","Goal: "+goal+"\n"+M.tasks.map(t=>"["+t.id+"] "+t.title+" ("+t.state+")\n"+String(t.result).slice(0,600)).join("\n"),Math.min(900,alloc("overlord",cx)))).text);M.verdict=rv&&rv.verdict||"";
-   if(rv&&rv.ok===false&&Array.isArray(rv.issues)&&rv.issues.length&&M.spent<M.budget*.8){log("retry","Quality Overlord requested fixes: "+rv.issues.map(i=>i.task).join(", "));const reset=t=>{t.state="pending";t.result="";t.attempts=0;t.issues=[];M.tasks.filter(x=>x.dep.includes(t.id)&&x.state!=="pending").forEach(reset)};
-    for(const i of rv.issues.slice(0,3)){const t=M.tasks.find(x=>x.id===i.task);if(t&&t.state==="done"){t.work.forEach(w=>{if(!/^(testrunner|filecreator)$/.test(w.kind))w.do+="\nQuality fix required: "+String(i.fix).slice(0,300)});reset(t)}}
-    M.phase="Taskers are applying fixes";paint();await schedule(M)}}
-  M.phase="Supreme Overlord is finishing";const ok=M.tasks.filter(t=>t.state==="done").length;
-  let sum=ok+" of "+M.tasks.length+" tasks completed.";if(ok&&M.spent<M.budget){try{sum=(await llm(sup,"You are the Supreme Overlord. State the outcome to the user in two short plain sentences (friendly, concise tone, no markdown).","Goal: "+goal+"\nResults: "+M.tasks.map(t=>t.title+": "+t.state).join("; ")+"\nQuality: "+(M.verdict||"n/a"),160)).text}catch(e){}}
+  M.phase="Manager is finishing";const ok=M.tasks.filter(t=>t.state==="done").length;
+  let sum=ok+" of "+M.tasks.length+" tasks completed.";if(ok&&M.spent<M.budget){try{sum=(await llm(sup,"You are the Manager. State the outcome to the user in two short plain sentences (friendly, concise tone, no markdown).","Goal: "+goal+"\nResults: "+M.tasks.map(t=>t.title+": "+t.state).join("; "),160)).text}catch(e){}}
   M.state=ok===M.tasks.length?"complete":ok?"partial":"failed";M.final=sum}
  catch(e){M.state=M.ctl.signal.aborted?"cancelled":"failed";M.final=M.ctl.signal.aborted?"Mission cancelled.":"The mission hit a problem: "+e.message;log("err",e.message)}
  M.dur=Date.now()-M.t0;M.phase="";[...A.values()].forEach(a=>{if(a.role!=="subagent"){a.status="idle";a.task=""}});reap();
@@ -2382,13 +2372,13 @@ const node=a=>{const kids=a.kids.map(i=>A.get(i)).filter(Boolean);return'<div cl
 const view={agents:()=>A.size?node(byKey("supreme"))+'<p class="nbk">Subagents: '+S.stat.spawned+" created, "+S.stat.reused+" reused, "+S.stat.adopted+" adopted, "+S.stat.terminated+" terminated.</p>":"<p>No workforce yet. Say \u201cmission: your goal\u201d in the chat.</p>",
  tasks(){const M=S.m;if(!M)return S.hist.length?"<p>Last mission: "+E(S.hist[0].goal)+" ("+S.hist[0].state+")</p>"+S.hist[0].tasks.map(t=>"<details><summary>"+E(t.title)+" <span class=nbch>"+t.state+"</span></summary><pre>"+E(t.result)+"</pre></details>").join(""):"<p>No missions yet.</p>";
   const c=s=>s==="done"?"done":s==="running"?"run":s==="failed"||s==="skipped"?"bad":"";return'<table class="nbt2"><tr><th>Task</th><th>Tasker</th><th>State</th><th>Tries</th></tr>'+M.tasks.map(t=>"<tr><td>"+E(t.title)+(t.dep.length?'<div class="nbk">after '+E(t.dep.join(", "))+"</div>":"")+(t.issues.length&&t.state!=="done"?'<div class="nbk">'+E(t.issues.join("; "))+"</div>":"")+"</td><td>"+E(t.tasker)+'</td><td><span class="nbch '+c(t.state)+'">'+t.state+"</span></td><td>"+t.attempts+"</td></tr>").join("")+"</table><h4>Completed work</h4>"+(M.tasks.filter(t=>t.state==="done").map(t=>"<details><summary>"+E(t.title)+"</summary><pre>"+E(t.result)+"</pre></details>").join("")||"<p>Nothing finished yet.</p>")+(M.final?"<h4>Outcome</h4><p>"+E(M.final)+"</p>":"")},
- tokens(){const M=S.m,u=S.usage;return(M?"<p>Mission budget "+M.spent.toLocaleString()+" of "+M.budget.toLocaleString()+" tokens ("+Math.round(pct(M.spent,M.budget))+"%), "+(M.budget-M.spent).toLocaleString()+" remaining."+bar2(M.spent,M.budget)+"</p>":"")+'<table class="nbt2"><tr><th>Model</th><th>Calls</th><th>In</th><th>Out</th><th>Est. cost</th></tr>'+Object.entries(u.model).map(([b,v])=>"<tr><td>"+E(b)+"</td><td>"+v.c+"</td><td>"+k(v.i)+"</td><td>"+k(v.o)+"</td><td>$"+(v.cost||0).toFixed(4)+"</td></tr>").join("")+'</table><table class="nbt2"><tr><th>Tier</th><th>In</th><th>Out</th></tr>'+Object.entries(u.tier).map(([r,v])=>"<tr><td>"+r+"</td><td>"+k(v.i)+"</td><td>"+k(v.o)+"</td></tr>").join("")+'</table><p class="nbk">Costs use illustrative rates per million tokens; your free tiers cost nothing. Context shares: overlords 60\u2013100%, taskers 25\u201340%, subagents 5\u201315%.</p>'},
+ tokens(){const M=S.m,u=S.usage;return(M?"<p>Mission budget "+M.spent.toLocaleString()+" of "+M.budget.toLocaleString()+" tokens ("+Math.round(pct(M.spent,M.budget))+"%), "+(M.budget-M.spent).toLocaleString()+" remaining."+bar2(M.spent,M.budget)+"</p>":"")+'<table class="nbt2"><tr><th>Model</th><th>Calls</th><th>In</th><th>Out</th><th>Est. cost</th></tr>'+Object.entries(u.model).map(([b,v])=>"<tr><td>"+E(b)+"</td><td>"+v.c+"</td><td>"+k(v.i)+"</td><td>"+k(v.o)+"</td><td>$"+(v.cost||0).toFixed(4)+"</td></tr>").join("")+'</table><table class="nbt2"><tr><th>Tier</th><th>In</th><th>Out</th></tr>'+Object.entries(u.tier).map(([r,v])=>"<tr><td>"+r+"</td><td>"+k(v.i)+"</td><td>"+k(v.o)+"</td></tr>").join("")+'</table><p class="nbk">Costs use illustrative rates per million tokens; your free tiers cost nothing. Context shares: the manager 60\u2013100%, taskers 25\u201340%, subagents 5\u201315%.</p>'},
  memory(){const M=S.m,f=M?Object.entries(M.files):[];return"<h4>Project files ("+f.length+")</h4>"+(f.map(([p,v])=>"<details><summary>"+E(p)+" \u00b7 v"+v.length+"</summary><pre>"+E(v[v.length-1].code.slice(0,3000))+"</pre></details>").join("")||"<p>None yet.</p>")+"<h4>Shared memory ("+S.mem.shared.length+")</h4>"+S.mem.shared.slice(-12).reverse().map(e=>'<p class="nbk">'+E(e.by)+": "+E(e.t)+"</p>").join("")},
  log:()=>'<div class="nbl">'+S.log.slice(-80).reverse().map(l=>'<div class="'+(l.k==="err"?"err":l.k==="retry"?"retry":"")+'">'+new Date(l.t).toLocaleTimeString("en-GB")+" "+E(l.m)+"</div>").join("")+"</div>"};
 function paint(){if(!box||!box.classList.contains("on")||pt)return;pt=setTimeout(()=>{pt=0;const M=S.m,ac=[...A.values()].filter(a=>a.status==="active").length;
  $("#nbgl").textContent=M?M.goal:"No mission yet";$("#nbst").innerHTML=M?"<div>State<b>"+(M.state==="running"?E(M.phase||"running"):M.state)+"</b></div><div>Progress<b>"+M.tasks.filter(t=>t.state==="done").length+"/"+M.tasks.length+"</b></div><div>Tokens<b>"+k(M.spent)+" / "+k(M.budget)+"</b></div><div>Active agents<b>"+ac+"</b></div><div>Retries / errors<b>"+M.retries+" / "+M.errors+"</b></div><div>Time<b>"+fm((M.dur||Date.now()-M.t0))+"</b></div>":"<div>Idle<b>Ready</b></div>";
  $("#nbx").hidden=!(M&&M.state==="running");$("#nbb").innerHTML=view[tab]()},120)}
-function open(t){if(!box){boot();document.body.insertAdjacentHTML("beforeend",'<div id="nbm"><div class="nbw" role="dialog" aria-label="Workforce"><div class="nbh"><h3>Workforce</h3><span class="gl" id="nbgl"></span><button id="nbx">Cancel mission</button><button id="nbc" aria-label="Close">\u2715</button></div><div class="nbs" id="nbst"></div><form class="nbq" id="nbf"><textarea id="nbi" rows="2" aria-label="Task for the workforce" placeholder="Describe the task. The Supreme Overlord designs and assembles the agents and subagents it needs, then does the work."></textarea><div class="nbqr"><select id="nbbud" aria-label="Token budget"><option value="15000">Budget 15k</option><option value="40000">Budget 40k</option><option value="60000" selected>Budget 60k</option><option value="120000">Budget 120k</option></select><label><input type="checkbox" id="nba"> Auto-assemble big requests in chat</label><button type="submit" id="nbgo">Launch workforce</button></div></form><div class="nbtabs" role="tablist">'+["agents","tasks","tokens","memory","log"].map(x=>'<button role="tab" data-t="'+x+'">'+x[0].toUpperCase()+x.slice(1)+"</button>").join("")+'</div><div id="nbb"></div></div></div>');box=$("#nbm");
+function open(t){if(!box){boot();document.body.insertAdjacentHTML("beforeend",'<div id="nbm"><div class="nbw" role="dialog" aria-label="Workforce"><div class="nbh"><h3>Workforce</h3><span class="gl" id="nbgl"></span><button id="nbx">Cancel mission</button><button id="nbc" aria-label="Close">\u2715</button></div><div class="nbs" id="nbst"></div><form class="nbq" id="nbf"><textarea id="nbi" rows="2" aria-label="Task for the workforce" placeholder="Describe the task. The Manager assembles the agents and subagents it needs, then does the work."></textarea><div class="nbqr"><select id="nbbud" aria-label="Token budget"><option value="15000">Budget 15k</option><option value="40000">Budget 40k</option><option value="60000" selected>Budget 60k</option><option value="120000">Budget 120k</option></select><label><input type="checkbox" id="nba"> Auto-assemble big requests in chat</label><button type="submit" id="nbgo">Launch workforce</button></div></form><div class="nbtabs" role="tablist">'+["agents","tasks","tokens","memory","log"].map(x=>'<button role="tab" data-t="'+x+'">'+x[0].toUpperCase()+x.slice(1)+"</button>").join("")+'</div><div id="nbb"></div></div></div>');box=$("#nbm");
   box.onclick=e=>{if(e.target===box)box.classList.remove("on")};$("#nbc").onclick=()=>box.classList.remove("on");$("#nba").checked=!!SET.auto;$("#nba").onchange=e=>{SET.auto=e.target.checked;LW("nb.set",SET)};$("#nbbud").value=String(SET.budget);
   $("#nbf").onsubmit=e=>{e.preventDefault();const g=$("#nbi").value.trim();if(g.length<8||(S.m&&S.m.state==="running"))return;$("#nbi").value="";tab="agents";sync();mission(g,+$("#nbbud").value)};$("#nbi").onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))$("#nbf").requestSubmit()};$("#nbx").onclick=()=>{cancel()};
   box.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;sync();paint()});setInterval(()=>{if(S.m&&S.m.state==="running")paint()},700)}
@@ -2399,7 +2389,7 @@ const goalOf=x=>{let m=x.match(/^\s*(?:nanobots?\s+)?(?:mission|workforce|assemb
  if(x.length<=25||/^\s*(?:what|how|why|who|which|when|where|explain|tell me|is|are|can you explain)\b/i.test(x))return"";
  if(/\b(?:use|using|with|get|have|set ?up|spin up|spawn|assemble|deploy|launch|run|create|build)\b[^.\n]{0,50}\b(?:agents?|sub-?agents?|workforce|nanobots?|overlords?|taskers?|swarm|multi-?agent|hierarchy)\b/i.test(x))return x.trim();
  return SET.auto&&x.length>120&&/\b(build|create|make|write|develop|design|research|plan|implement)\b/i.test(x)?x.trim():""};
-const go=g=>{if(S.m&&S.m.state==="running")return"A mission is already running. Say cancel mission to stop it.";open("agents");mission(g);return"Okay, the Supreme Overlord has the mission and is assembling the agents and subagents it needs. You may watch the dashboard."};
+const go=g=>{if(S.m&&S.m.state==="running")return"A mission is already running. Say cancel mission to stop it.";open("agents");mission(g);return"Okay, the Manager has the mission and is assembling the agents and subagents it needs. You may watch the dashboard."};
 const R0=window.route;window.route=function(x){const g=goalOf(x);if(g)return async()=>go(g);
  if(/^\s*(?:please\s+)?(?:open|show)\s+(?:the\s+|my\s+)?(?:nanobot\s+)?(?:workforce|dashboard|hierarchy)\b/i.test(x))return async()=>{open();return"The workforce dashboard is open."};
  if(/^\s*(?:please\s+)?(?:cancel|abort|stop)\s+(?:the\s+)?(?:mission|workforce)\s*$/i.test(x))return async()=>cancel();
@@ -3778,7 +3768,7 @@ function hide(){if(root){root.hidden=true;saveUI()}document.documentElement.styl
 /* sidebar button */
 function mount(){const ref=document.querySelector("#lib");if(!ref)return;const b=document.createElement("button");b.className="sbl";b.id="klbtn";b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P.lib}</svg>Knowledge library`;b.onclick=()=>{show();typeof closeSb==="function"&&closeSb()};ref.parentNode.insertBefore(b,ref.nextSibling)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
-const api={ai,show,hide,open:p=>show().then(()=>open(p)),list:()=>[...F.keys()],get:p=>F.has(p)?F.get(p).t:null,search:(q,n=10)=>{q=q.toLowerCase();const r=[];for(const[p,f]of F){if(p.toLowerCase().includes(q)||f.t.toLowerCase().includes(q)){r.push({path:p,text:f.t});if(r.length>=n)break}}return r},load:async()=>{if(!ready){if(!root)build();await boot()}return F.size}};
+const api={add:async(p,t)=>{await api.load();const q=uniq(p),puts=ensureDirs(q);F.set(q,{t,m:Date.now()});puts.push({p:q,t,m:Date.now()});await dbPut(puts);reindex();return q},ai,show,hide,open:p=>show().then(()=>open(p)),list:()=>[...F.keys()],get:p=>F.has(p)?F.get(p).t:null,search:(q,n=10)=>{q=q.toLowerCase();const r=[];for(const[p,f]of F){if(p.toLowerCase().includes(q)||f.t.toLowerCase().includes(q)){r.push({path:p,text:f.t});if(r.length>=n)break}}return r},load:async()=>{if(!ready){if(!root)build();await boot()}return F.size}};
 return api})();
 </script>
 <style id="ui-polish">
@@ -4373,7 +4363,7 @@ chv:'<svg class="chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const GROUPS=[
  {k:"usage",name:"Usage",icon:IC.usage,ids:["lubtn","tdbtn"]},
  {k:"res",name:"Resources",icon:IC.res,ids:["klbtn","lib"]},
- {k:"tools",name:"Tools",icon:IC.tools,ids:["upbtn","wbbtn","ex"]}];
+ {k:"tools",name:"Tools",icon:IC.tools,ids:["upbtn","wbbtn","gvgbbtn","gvpbtn","ex"]}];
 function ensureUpload(){
  if($("#upbtn"))return;
  const b=document.createElement("button");b.id="upbtn";b.className="sbl";b.innerHTML=IC.up+"Upload file";
@@ -4594,7 +4584,7 @@ window.fetch=async(u,o)=>{const r=await real(u,o);
  try{const again=await real(u,{...o,body:JSON.stringify({...b,brain:"groq",model:"openai/gpt-oss-120b"})});return again.ok?again:r}catch(e){return r}};
 })();
 </script>
-<style id="gv-version">#boot::after{content:"v1.2";position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;font:600 15px/1 system-ui,sans-serif;color:#e6d38a}</style>
+<style id="gv-version">#boot::after{content:"v1.5";position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;font:600 15px/1 system-ui,sans-serif;color:#e6d38a}</style>
 <style id="gv-roomy-css">
 /* once a chat has started, give the space above it to the messages */
 body:has(#wel[hidden]) #stage{height:auto!important;min-height:0!important;flex:0 0 auto!important;margin:0!important;padding-block:0!important}
@@ -4608,6 +4598,134 @@ body:has(#wel[hidden]) #cap:empty,body.gv-dup #say{display:none!important}
 // hide the top caption when it only repeats the newest reply; errors and status lines stay
 const check=()=>{const last=cur.msgs[cur.msgs.length-1],t=n(c.textContent).slice(0,30);document.body.classList.toggle("gv-dup",!!t&&!!last&&last.r==="a"&&n(last.t).startsWith(t))};
 for(const e of[c,msgs])new MutationObserver(check).observe(e,{childList:true,subtree:true,characterData:true});check()})();
+</script>
+<style id="gv-card-css">
+.gvk{display:block;width:min(100%,380px);margin:10px 0;padding:0;text-align:left;border:1px solid rgba(243,234,223,.2);border-radius:16px;overflow:hidden;background:#14110f;color:#f3eadf;font:inherit;cursor:pointer}
+.gvk img{display:block;width:100%;height:auto}
+.gvk b{display:block;padding:9px 12px;font-size:13px}
+.gvk code{display:block;padding:0 12px 10px;font:12px/1.5 ui-monospace,monospace;white-space:pre;overflow:hidden;max-height:9em;opacity:.75;background:none!important;border:0!important}
+#gvf{position:fixed;inset:0;z-index:90;background:#0b0908;display:flex;flex-direction:column}
+#gvf img{flex:1 1 0!important;height:0!important;max-height:none!important;min-height:0;width:100%!important;object-fit:contain}
+#gvf div{display:flex;gap:8px;justify-content:flex-end;padding:calc(10px + env(safe-area-inset-top)) 12px 8px}
+#gvf button{font:inherit;color:#f3eadf;background:#171310;border:1px solid rgba(243,234,223,.25);border-radius:10px;padding:9px 14px}
+</style>
+<script id="gv-cards">
+(()=>{
+const mem=new Map(),opts=new Map();let ready=[];
+const db=new Promise(ok=>{try{const q=indexedDB.open("gvcards",1);q.onupgradeneeded=()=>q.result.createObjectStore("i");q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)}catch(e){ok(null)}});
+const put=async(k,v)=>{const d=await db;if(d)try{d.transaction("i","readwrite").objectStore("i").put(v,k)}catch(e){}};
+const get=async k=>{const d=await db;if(!d)return null;return new Promise(ok=>{const q=d.transaction("i").objectStore("i").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})};
+const block=o=>"```card\n"+JSON.stringify(o).replace(/`/g,"\\u0060")+"\n```";
+// ---- images: put them in the reply instead of opening a window ----
+const view=CR.view;
+CR.view=(title,key,render)=>{
+ if(!String(key).startsWith("i:"))return view(title,key,render);
+ const d=document.createElement("div");render(d);
+ const main=d.querySelector(".imgw img");if(!main)return; // still working, or failed: the chat already says so
+ const all=[...d.querySelectorAll(".m3r img")].map(i=>i.src),urls=all.length?all:[main.src];
+ ready=urls.map(u=>{const k=Date.now().toString(36)+Math.random().toString(36).slice(2,7);mem.set(k,u);opts.set(k,()=>view(title,key,render));
+  fetch(u).then(r=>r.blob()).then(b=>put(k,b)).catch(()=>put(k,u));return k})};
+const add=addMsg;
+addMsg=(r,x)=>{if(r==="a"&&ready.length&&/^The image is ready/.test(x)){x="Here\u2019s your image. Tap it to view it larger.\n"+ready.map(k=>block({gvcard:1,img:k})).join("\n");ready=[]}return add(r,x)};
+// ---- code and files ----
+function extract(raw){const cards=[];const rest=String(raw).replace(/```([^\n`]*)\n([\s\S]*?)```/g,(m,head,body)=>{
+  const h=head.trim();if(/^(chart|card|web:|blob:|yt:|img:|3d:|agents)/i.test(h))return m;
+  let x=/^(run:|code:)?([\w+#.-]*)[ \t]*(.*)$/i.exec(h);if(!x)return m;
+  cards.push({gvcard:1,lang:x[2]||"txt",title:x[3].trim().slice(0,40),code:body.replace(/\s+$/,""),file:!(x[1]==="run:"||/^(html?|svg|py|python3?)$/i.test(x[2]))||x[1]==="code:"?1:0});return" "});
+ return{rest,cards}}
+const sr=splitReply,rp=reply;
+splitReply=raw=>{const{rest,cards}=extract(raw),r=sr(rest);if(cards.length&&!r.text)r.text="Here you go.";return r};
+// code that came with web results opens without running
+reply=(text,a,raw,extra)=>{const c=extract(raw||"").cards;if(extra&&/http/.test(extra))c.forEach(x=>x.file=1);
+ rp(text,a,raw,(c.length?"\n"+c.map(block).join("\n"):"")+(extra||""))};
+function full(u,more){document.querySelector("#gvf")?.remove();const d=document.createElement("div");d.id="gvf";const bar=document.createElement("div"),i=document.createElement("img");i.src=u;i.alt="Full size image";
+ const btn=(t,f)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=f;bar.append(b)};
+ btn("Save",()=>{const a=document.createElement("a");a.href=u;a.download="gravitational-image.png";a.click()});
+ if(more)btn("Edit",()=>{d.remove();more();document.querySelector("#cr").classList.add("max")});
+ btn("Close",()=>d.remove());i.onclick=()=>d.remove();d.append(bar,i);document.body.append(d)}
+addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelector("#gvf")?.remove()});
+function mount(pre){let o;try{o=JSON.parse((pre.querySelector("code")||pre).textContent)}catch(e){return}if(!o||o.gvcard!==1)return;
+ const b=document.createElement("button");b.type="button";b.className="gvk";
+ if(o.img){const i=document.createElement("img");i.alt="Generated image";b.append(i);
+  (async()=>{let u=mem.get(o.img);if(!u){const v=await get(o.img);if(!v){b.textContent="This image is no longer saved on this device.";return}u=typeof v==="string"?v:URL.createObjectURL(v);mem.set(o.img,u)}i.src=u})();
+  b.onclick=()=>i.src&&full(i.src,opts.get(o.img))}
+ else{const h=document.createElement("b"),c=document.createElement("code");h.textContent=(o.title||o.lang.toUpperCase()+" code")+" \u00b7 tap to open";c.textContent=o.code.split("\n").slice(0,6).join("\n");b.append(h,c);
+  b.onclick=()=>{const t=CR.open(o.lang,o.code,o.title,o.file?{file:1}:null);if(t&&!o.file){t.ai=1;t.fixes=0}document.querySelector("#cr").classList.add("max")}}
+ pre.replaceWith(b)}
+const scan=()=>msgs.querySelectorAll(".msg.a pre").forEach(mount);
+new MutationObserver(scan).observe(msgs,{childList:true,subtree:true});scan();
+})();
+</script>
+<style id="gv-game-css">
+#gvg{width:min(520px,94vw);max-height:86vh;overflow:auto;background:#171310;color:#f3eadf;border:1px solid rgba(243,234,223,.2);border-radius:16px;padding:18px}
+#gvg::backdrop{background:#000a}
+#gvg h3{margin:0 0 4px}#gvg small{opacity:.7}
+#gvg textarea{width:100%;box-sizing:border-box;margin:10px 0;padding:10px;font:16px/1.4 inherit;background:#0f0c0a;color:inherit;border:1px solid rgba(243,234,223,.2);border-radius:10px}
+#gvg .r{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#gvg button{font:inherit;color:inherit;background:transparent;border:1px solid rgba(243,234,223,.2);border-radius:10px;padding:8px 12px;cursor:pointer}
+#gvg button.on,#gvg button.pri{background:#e8c9a3;color:#181411}
+#gvg label{display:block;font-size:13px;margin:5px 0}
+#gvg .opts{margin:10px 0}#gvg .opts label{display:flex;align-items:center;gap:10px;font-size:15px;margin:0;padding:7px 2px;cursor:pointer}
+#gvg input[type=checkbox]{width:20px;height:20px;flex:none;margin:0 4px 0 0;accent-color:#e8c9a3;appearance:auto;-webkit-appearance:checkbox}
+#gvg input[type=text]{width:100%;box-sizing:border-box;padding:10px;font:16px/1.4 inherit;background:#0f0c0a;color:inherit;border:1px solid rgba(243,234,223,.2);border-radius:10px}
+#gvg [hidden]{display:none!important}
+</style>
+<script id="gv-game">
+(()=>{
+const Q=[["name","What is your game called, and what is it in one sentence?",[]],
+["genre","What kind of game is it?",["Platformer","Puzzle","Racing","Shooter","RPG","Strategy","Survival","Arcade"]],
+["platform","What should it be built with?",["Single HTML file for the browser","Roblox (Luau)","Unity (C#)","Godot","Python (pygame)"]],
+["players","Who is it for, and how many play at once?",["One player","Two on one device","Online multiplayer","Children","Teens and adults"]],
+["loop","What does the player do over and over, and what is the goal?",["Jump and dodge obstacles","Collect items","Fight enemies","Solve puzzles","Explore","Build and upgrade","Beat the clock","Reach the end of each level"]],
+["controls","How is it controlled?",["Touch","Keyboard and mouse","Gamepad","Touch and keyboard"]],
+["style","What should it look and feel like?",["Pixel art","Flat and colourful","Low-poly 3D","Neon","Hand drawn","Dark and moody"]],
+["content","What is in the game?",["Several levels","Endless mode","Enemies","Boss fights","Collectables","Power-ups","Unlockable characters","A story"]],
+["extras","Which extras do you want?",["Sound effects","Music","Saved progress","High scores","Difficulty levels","Pause menu"]],
+["first","What must the first playable version include?",["One complete level","Player movement and controls","Scoring","Win and lose screens","Title screen","Basic sound"]]];
+const L={name:"Game",genre:"Genre",platform:"Technology",players:"Players",loop:"Core loop and goal",controls:"Controls",style:"Art and feel",content:"Content",extras:"Extras",first:"First version scope"};
+const load=()=>{try{return JSON.parse(localStorage.getItem("gv.game"))||{}}catch(e){return{}}};
+let A=load(),i=0,picked=[];
+const save=()=>{try{localStorage.setItem("gv.game",JSON.stringify(A))}catch(e){}};
+const d=document.body.appendChild(document.createElement("dialog"));d.id="gvg";d.addEventListener("keydown",e=>e.stopPropagation());
+const el=(t,txt,p=d)=>{const e=document.createElement(t);if(txt)e.textContent=txt;p.append(e);return e};
+const btn=(p,t,f,c)=>{const b=el("button",t,p);b.type="button";b.className=c||"";b.onclick=f;return b};
+const master=()=>["You are an expert game designer and senior game developer. Build the game described below.",
+ "## Brief",...Q.filter(q=>(A[q[0]]||"").trim()).map(q=>"- "+L[q[0]]+": "+A[q[0]].trim()),
+ "## How to work","1. State any assumption you make for details not given.","2. List the files and core systems before writing code.","3. Deliver a complete, playable first version with no placeholders.",
+ /HTML/.test(A.platform||"")?"4. Put everything in one self-contained HTML file that works with touch and keyboard.":"4. Follow the usual project layout for the chosen technology and say how to run it.",
+ "5. Check for errors, then list what to add next.",
+ ...(picked.length?["## Notes from my knowledge library (reference material)",...picked.map(n=>"### "+n.path+"\n"+n.text.slice(0,1200))]:[])].join("\n");
+function step(){d.textContent="";const[k,q,o]=Q[i];
+ el("small","Game builder · question "+(i+1)+" of "+Q.length);el("h3",q);
+ if(!o.length){const t=el("textarea");t.rows=3;t.value=A[k]||"";t.placeholder="Type your answer, or skip";t.oninput=()=>{A[k]=t.value;save()}}
+ else{A.sel=A.sel||{};A.oth=A.oth||{};
+  if(!A.sel[k]){const v=(A[k]||"").split(", ").filter(Boolean);A.sel[k]=v.filter(x=>o.includes(x));A.oth[k]=v.filter(x=>!o.includes(x)).join(", ")}
+  const box=el("div");box.className="opts";
+  const sync=()=>{A[k]=[...o.filter(x=>A.sel[k].includes(x)),...(other.checked&&A.oth[k].trim()?[A.oth[k].trim()]:[])].join(", ");save()};
+  const row=(txt,on)=>{const lb=el("label","",box),c=el("input","",lb);c.type="checkbox";c.checked=on;el("span",txt,lb);return c};
+  for(const x of o){const c=row(x,A.sel[k].includes(x));c.onchange=()=>{A.sel[k]=A.sel[k].filter(v=>v!==x);if(c.checked)A.sel[k].push(x);sync()}}
+  const other=row("Other",!!A.oth[k]),t=el("input","",box);t.type="text";t.value=A.oth[k];t.placeholder="Type your own";t.setAttribute("aria-label","Other answer");t.hidden=!other.checked;
+  other.onchange=()=>{t.hidden=!other.checked;if(other.checked)t.focus();sync()};t.oninput=()=>{A.oth[k]=t.value;sync()}}
+ const n=el("div");n.className="r";if(i)btn(n,"Back",()=>{i--;step()});btn(n,i<Q.length-1?"Next":"Build my prompt",()=>{if(i<Q.length-1){i++;step()}else result()},"pri");
+ btn(n,"Start over",()=>{if(confirm("Clear all your answers?")){A={};picked=[];i=0;save();step()}});btn(n,"Close",()=>d.close())}
+async function notes(){if(typeof KL==="undefined")return[];await KL.load();const words=[...new Set([A.genre,A.name,A.style,A.platform,"game"].join(" ").toLowerCase().match(/[a-z]{4,}/g)||[])],seen=new Map();
+ // notes whose file name matches rank first; a passing mention in the text is not enough
+ for(const w of words){const re=new RegExp("\\b"+w+"s?\\b","i");for(const h of KL.search(w,100000)){const x=seen.get(h.path)||{...h,n:0};x.n+=re.test(h.path)?w==="game"?3:5:0;seen.set(h.path,x)}}
+ return[...seen.values()].filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,8)}
+function result(){d.textContent="";el("small","Game builder");el("h3","Your master prompt");
+ const t=el("textarea");t.rows=10;t.value=master();const msg=el("small");msg.setAttribute("role","status");
+ const r=el("div");r.className="r";
+ btn(r,"Copy",async()=>{try{await navigator.clipboard.writeText(t.value);msg.textContent="Copied."}catch(e){t.select();msg.textContent="Select and copy the text."}},"pri");
+ btn(r,"Save to knowledge library",async()=>{try{const p=await KL.add("Games/"+((A.name||"My game").split(/[.,:\n]/)[0].replace(/[\\/#\[\]|*?"<>]/g,"").trim().slice(0,40)||"My game")+" prompt.md",t.value);msg.textContent="Saved as "+p}catch(e){msg.textContent="Couldn't save: "+e.message}});
+ btn(r,"Build it with the workforce",()=>{if(NB.state.m&&NB.state.m.state==="running"){msg.textContent="A workforce is already running.";return}d.close();NB.open("agents");NB.mission(t.value)});
+ btn(r,"Ask the AI in chat",()=>{d.close();if(!busy)ask(t.value)});
+ const r2=el("div");r2.className="r";
+ btn(r2,"Add library notes",async()=>{msg.textContent="Searching your library…";const f=await notes();box.textContent="";msg.textContent=f.length?"Tick the notes to include.":"No matching notes found.";
+  for(const n of f){const lb=el("label","",box),c=el("input","",lb);c.type="checkbox";c.checked=picked.some(p=>p.path===n.path);lb.append(" "+n.path);c.onchange=()=>{picked=picked.filter(p=>p.path!==n.path);if(c.checked)picked.push(n);t.value=master()}}});
+ btn(r2,"Change answers",()=>{i=0;step()});btn(r2,"Close",()=>d.close());const box=el("div")}
+const b=document.createElement("button");b.id="gvgbbtn";b.className="sbl";b.textContent="🎮 Game builder";b.onclick=()=>{closeSb();i=0;step();d.showModal()};
+document.querySelector("#sbi")?.appendChild(b);
+})();
 </script>
 <style id="gv-boot-guard">#boot{animation:gvbootgone .5s 3s forwards}@keyframes gvbootgone{to{opacity:0;visibility:hidden;pointer-events:none}}</style>
 </body>

@@ -4,66 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zipmind</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap">
 <style>
-:root{color-scheme:light;--bg:#eaf0f1;--card:#fff;--ink:#14252b;--mut:#4d646c;--line:#d3dee1;--soft:#e4eff0;--acc:#0d6e6e;--acc2:#0a5656;--on:#fff;--ok:#18794f;--bad:#b3362a;--shadow:0 1px 2px rgba(20,37,43,.06),0 10px 28px rgba(20,37,43,.08)}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c171a;--card:#162a30;--ink:#e6f0f2;--mut:#9ab2b9;--line:#27424b;--soft:#1d353c;--acc:#5fd0c5;--acc2:#8fe3da;--on:#08201e;--ok:#5fd08f;--bad:#ff8f80;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35)}}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-body::before{content:"";position:fixed;inset:0 0 auto 0;height:260px;background:radial-gradient(60% 100% at 50% 0,color-mix(in srgb,var(--acc) 16%,transparent),transparent);pointer-events:none}
-main{position:relative;max-width:38rem;margin:auto;padding:36px 16px 56px}
-header{display:flex;gap:14px;align-items:center;margin-bottom:22px}
-.logo{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--on);box-shadow:var(--shadow)}
-.logo svg{width:28px;height:28px}
-h1{margin:0;font:700 2rem/1.1 "Roboto Slab",Georgia,serif;letter-spacing:-.01em}
-.tag{margin:4px 0 0;color:var(--mut);font-size:.95rem}
-h2{margin:24px 0 8px;font:600 .8rem/1 system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
-.lbl{display:block;margin:0 0 8px;font-weight:600}
-textarea{font:inherit;width:100%;min-height:96px;border-radius:12px;padding:12px 14px;background:var(--bg);color:var(--ink);border:2px solid var(--line);resize:vertical;transition:border-color .15s,box-shadow .15s}
-textarea::placeholder{color:var(--mut);opacity:.8}
-textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 22%,transparent)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
-.chip{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer;transition:border-color .15s,transform .1s}
-.chip:hover{border-color:var(--acc)}.chip:active{transform:scale(.97)}
-.switch{display:flex;gap:12px;align-items:flex-start;cursor:pointer;position:relative;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+:root{color-scheme:light;--bg:#f2f4fc;--card:#fff;--ink:#161b3a;--mut:#555d85;--line:#d9ddf0;--soft:#e9ecfb;--acc:#3b47d6;--on:#fff;--pull:#ffb224;--ok:#157a52;--bad:#b92f45}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111530;--card:#1b2145;--ink:#eef0ff;--mut:#a7aed6;--line:#313a6b;--soft:#252c58;--acc:#95a0ff;--on:#10142e;--ok:#63d6a0;--bad:#ff8fa0}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:40rem;margin:auto;padding:28px 16px 56px}
+header{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.logo{flex:none;width:56px;height:56px;border-radius:18px 18px 18px 4px;display:grid;place-items:center;background:var(--acc);color:var(--on)}
+.logo svg{width:30px;height:30px}
+h1{margin:0;font:800 2.5rem/1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.03em}
+.tag{margin:6px 0 0;color:var(--mut);font-size:.95rem}
+header+.card::before{content:"";display:block;height:10px;margin:-6px 0 18px;background:repeating-linear-gradient(90deg,var(--acc) 0 6px,transparent 6px 12px) top/100% 5px no-repeat,repeating-linear-gradient(90deg,transparent 0 6px,var(--acc) 6px 12px) bottom/100% 5px no-repeat}
+h2{margin:28px 0 10px;font:700 1.15rem/1.2 "Bricolage Grotesque",system-ui,sans-serif}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px}
+.lbl{display:block;margin-bottom:10px;font:700 1.2rem/1.3 "Bricolage Grotesque",system-ui,sans-serif}
+textarea{font:inherit;width:100%;min-height:104px;padding:14px;border-radius:14px;border:2px solid transparent;background:var(--soft);color:var(--ink);resize:vertical}
+textarea::placeholder{color:var(--mut)}
+textarea:focus{outline:0;border-color:var(--acc);background:var(--card)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.chip{font:inherit;font-size:.88rem;padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+.chip:hover{background:var(--soft);border-color:var(--acc)}
+.switch{display:flex;gap:12px;align-items:flex-start;position:relative;cursor:pointer}
 .switch input{position:absolute;opacity:0;width:1px;height:1px}
-.track{flex:none;width:42px;height:24px;margin-top:2px;border-radius:999px;background:var(--line);position:relative;transition:background .2s}
-.track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .2s}
+.track{flex:none;width:44px;height:26px;border-radius:999px;background:var(--line);position:relative;transition:background .2s}
+.track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
 .switch input:checked+.track{background:var(--acc)}
 .switch input:checked+.track::after{transform:translateX(18px)}
-.switch input:focus-visible+.track{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
-.switch b{display:block;line-height:1.3}.switch small{color:var(--mut);display:block;line-height:1.35}
-#go{font:inherit;width:100%;margin-top:16px;border:0;border-radius:12px;padding:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--on);font-weight:700;font-size:1.05rem;cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:center;transition:filter .15s,transform .1s}
-#go:hover:not(:disabled){filter:brightness(1.08)}#go:active:not(:disabled){transform:scale(.99)}
-#go:disabled{opacity:.7;cursor:progress}
-#go:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:3px}
-.spin{display:none;width:18px;height:18px;border-radius:50%;border:3px solid color-mix(in srgb,var(--on) 35%,transparent);border-top-color:var(--on);animation:rot .8s linear infinite}
+.switch b{display:block;line-height:1.3}.switch small{display:block;color:var(--mut);line-height:1.4}
+#go{font:inherit;font-weight:700;font-size:1.08rem;width:100%;margin-top:18px;padding:15px;border:0;border-radius:14px;background:var(--pull);color:#1c1500;cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:center}
+#go:hover:not(:disabled){filter:brightness(1.07)}#go:disabled{opacity:.75;cursor:progress}
+:is(button,a):focus-visible,.switch input:focus-visible+.track{outline:3px solid var(--acc);outline-offset:3px}
+.spin{display:none;width:18px;height:18px;border-radius:50%;border:3px solid #1c150044;border-top-color:#1c1500;animation:rot .8s linear infinite}
 #go.busy .spin{display:inline-block}
 .hint{display:block;text-align:center;margin-top:8px;color:var(--mut);font-size:.8rem}
-#status{margin:18px 2px 0;font-weight:600}
-#status:empty{display:none}
-#status.err{color:var(--bad)}
-.bar{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:14px}
-.bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .5s ease}
-ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.row{display:grid;grid-template-columns:22px minmax(0,auto) 1fr;gap:10px;align-items:baseline;padding:11px 14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
-.row:first-child{border-top:0}
-.nm{font-weight:600}
-.msg{color:var(--mut);font-size:.9rem;text-align:right}
-.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--mut);align-self:center;justify-self:center;position:relative}
-.run .dot{border-color:var(--acc);background:var(--acc);animation:pulse 1.2s ease-in-out infinite}
-.done .dot{border-color:var(--ok);background:var(--ok)}
-.fail .dot{border-color:var(--bad);background:var(--bad)}
-.wait{opacity:.7}
-.run .msg{color:var(--ink)}.done .msg{color:var(--ok)}.fail .msg{color:var(--bad)}
-.dl{display:block;margin-top:22px;text-align:center;text-decoration:none;font-weight:700;padding:14px;border-radius:12px;border:2px solid var(--acc);color:var(--acc);background:var(--card);box-shadow:var(--shadow);transition:background .15s,color .15s}
-.dl:hover{background:var(--acc);color:var(--on)}
-.dl:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:3px}
-@keyframes rot{to{transform:rotate(360deg)}}
-@keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 0%,transparent);opacity:.55}0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 45%,transparent)}}
-@media(max-width:420px){.row{grid-template-columns:22px 1fr}.msg{grid-column:2;text-align:left}h1{font-size:1.7rem}}
+@media(hover:none){.hint{display:none}}
+#status{margin:18px 2px 0;font-weight:600}#status:empty{display:none}#status.err{color:var(--bad)}
+.bar{height:12px;margin-top:18px;border-radius:999px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-right:8px solid var(--pull);background:repeating-linear-gradient(90deg,var(--acc) 0 5px,transparent 5px 9px);transition:width .5s}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:14px minmax(0,auto) 1fr;gap:12px;align-items:center;padding:12px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);overflow-wrap:anywhere}
+.nm{font-weight:600}.msg{color:var(--mut);font-size:.88rem;text-align:right}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--mut)}
+.wait{opacity:.65}.run{border-color:var(--acc);background:var(--soft)}.run .msg{color:var(--ink)}
+.run .dot{border-color:var(--pull);background:var(--pull);animation:pulse 1.2s ease-in-out infinite}
+.done .dot{border-color:var(--ok);background:var(--ok)}.done .msg{color:var(--ok)}
+.fail .dot{border-color:var(--bad);background:var(--bad)}.fail .msg{color:var(--bad)}
+.dl{display:block;margin-top:24px;padding:16px;border-radius:14px;background:var(--acc);color:var(--on);text-align:center;text-decoration:none;font-weight:700}
+@keyframes rot{to{transform:rotate(360deg)}}@keyframes pulse{50%{opacity:.35}}
+@media(max-width:420px){.row{grid-template-columns:14px 1fr}.msg{grid-column:2;text-align:left}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -87,7 +77,7 @@ ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid va
     <button type="button" class="chip">A beginner’s guide to fishing with a packing list</button>
   </div>
   <label class="switch">
-    <input type="checkbox" id="deep" checked><span class="track"></span>
+    <input type="checkbox" id="deep"><span class="track"></span>
     <span><b>Deep thinking</b><small>The File creator re-checks each file. Slower and uses more tokens.</small></span>
   </label>
   <button id="go" type="button"><span class="spin"></span><span id="golabel">Make my zip</span></button>
@@ -159,6 +149,14 @@ const github=async q=>(await(await get("https://api.github.com/search/repositori
 // Full text of the best Wikipedia article and of one web page, for depth.
 const wikiFull=async q=>{const j=await(await get("https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=1&prop=extracts|info&inprop=url&explaintext=1&format=json&origin=*&gsrsearch="+encodeURIComponent(q.slice(0,200)))).json();return Object.values(j.query?.pages||{}).map(p=>({title:p.title,url:p.fullurl,text:(p.extract||"").slice(0,5000)}))};
 const readPage=async h=>({...h,text:(await(await get("https://r.jina.ai/"+h.url,{credentials:"omit",referrerPolicy:"no-referrer"})).text()).slice(0,5000)});
+// Lead image of the best Wikipedia match. Costs no model tokens.
+async function findImage(q){
+  const j=await(await get("https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=1&prop=pageimages|info&inprop=url&piprop=thumbnail&pithumbsize=640&format=json&origin=*&gsrsearch="+encodeURIComponent(q.slice(0,200)))).json();
+  const p=Object.values(j.query?.pages||{})[0],src=p?.thumbnail?.source;
+  if(!src)return null;
+  const blob=await(await get(src,{credentials:"omit"})).blob();
+  return{blob,ext:blob.type.split("/")[1]?.replace("jpeg","jpg").replace("svg+xml","svg")||"jpg",page:p.fullurl,title:p.title};
+}
 const wikiRefs=async q=>(await wiki(q)).map(p=>({title:p.title,url:p.fullurl,text:p.extract||""}));
 
 // cap = max output tokens for this call (keeps every agent short).
@@ -214,13 +212,13 @@ async function research(q,job,tools,brain,idx){
   say(idx,"searching “"+job.query.slice(0,50)+"”");
   const found=await Promise.allSettled(tools.map(t=>t(job.query)));
   const refs=found.flatMap(r=>r.status==="fulfilled"?r.value:[]);
-  const raw=refs.map(r=>r.title+": "+(r.text||"").slice(0,1500)).join("\n\n").slice(0,14000);
+  const raw=refs.map(r=>r.title+": "+(r.text||"").slice(0,700)).join("\n\n").slice(0,6000);
   if(!raw){say(idx,"found nothing online","done");return{refs,brief:""}}
   say(idx,"reading "+refs.length+" results");
   let brief;
   try{
-    brief=await ask("Jesteś Badaczem w zespole. Pracujesz po polsku. Twój fokus: "+job.focus+". Z notatek wyszukiwania wypisz tylko najważniejsze fakty dla tego fokusu: do 30 konkretnych punktów, łącznie do 600 słów, z liczbami, datami, wersjami i przykładami. Bez wstępów, ogólników i powtórzeń. Przy każdym fakcie krótko nazwa źródła. "+SAFE,"Zapytanie: "+q+"\n\nNotatki:\n"+raw,brain,500);
-  }catch{brief=raw.slice(0,5000)}
+    brief=await ask("Jesteś Badaczem w zespole. Pracujesz po polsku. Twój fokus: "+job.focus+". Z notatek wyszukiwania wypisz tylko najważniejsze fakty dla tego fokusu: do 15 konkretnych punktów, łącznie do 250 słów, z liczbami, datami, wersjami i przykładami. Bez wstępów, ogólników i powtórzeń. Przy każdym fakcie krótko nazwa źródła. "+SAFE,"Zapytanie: "+q+"\n\nNotatki:\n"+raw,brain,500);
+  }catch{brief=raw.slice(0,2000)}
   say(idx,"done, "+refs.length+" results","done");
   return{refs,brief:brief.trim()};
 }
@@ -241,7 +239,7 @@ $("go").onclick=async()=>{
     say(0,plan.planned?"plan ready: 2 research angles, "+plan.files.length+" files":"couldn’t plan, using a default plan","done");
     progress(10);
 
-    const files={},jobs=plan.files,used=new Set(["readme.md","sources.md","read-all.html"]);
+    const images={},files={},jobs=plan.files,used=new Set(["readme.md","sources.md","read-all.html"]);
     for(const job of jobs){
       let n=String(job.name).split("/").map(x=>x.replace(/\bC\+\+/gi,"Cpp").replace(/\bC#/gi,"CSharp").replace(/[^\w. -]/g,"-").replace(/^\.+/,"").trim()).filter(Boolean).slice(-2).join("/")||"file.md";
       while(used.has(n.toLowerCase()))n=n.replace(/[^/]*$/,"2-$&");
@@ -276,17 +274,25 @@ $("go").onclick=async()=>{
           if(web)try{hits.unshift(await readPage(web))}catch{}
           job.links=[...new Set(hits.map(h=>h.url).filter(Boolean))];
           for(const h of hits)if(h.url&&!seen.has(h.url)){seen.add(h.url);refs.push(h)}
-          own=hits.map(h=>h.title+": "+(h.text||"").slice(0,5000)).join("\n\n").slice(0,16000);
+          own=hits.map(h=>h.title+": "+(h.text||"").slice(0,1500)).join("\n\n").slice(0,6000);
           if(own)own="\n\nWyniki dla tego pliku:\n"+own;
         }
         setRow(job.li,"writing","run");
-        let text=await ask("Jesteś Twórcą plików w zespole. Dostajesz zwięzłe notatki badaczy po polsku. Napisz zawartość JEDNEGO pliku WYŁĄCZNIE PO ANGIELSKU (kod i identyfikatory bez zmian, komentarze po angielsku). Tylko ważne notatki: krótkie nagłówki i zwięzłe punkty, każdy to jeden konkretny fakt do ok. 15 słów. Żadnych akapitów. Zwykle 150-400 słów; przykład kodu tylko krótki. Fakty bierz z notatek i wyników; czego tam nie ma, a nie jesteś pewien, oznacz jako niepewne. Pliki kodu muszą być poprawne. Bez frazesów, wypełniaczy i treści powtarzających inne pliki. Odpowiedz samą zawartością pliku. "+SAFE,brief+notes+own,"gemini",8192);
+        let text=await ask("Jesteś Twórcą plików w zespole. Dostajesz zwięzłe notatki badaczy po polsku. Napisz zawartość JEDNEGO pliku WYŁĄCZNIE PO ANGIELSKU (kod i identyfikatory bez zmian, komentarze po angielsku). Tylko ważne notatki: krótkie nagłówki i zwięzłe punkty, każdy to jeden konkretny fakt do ok. 15 słów. Żadnych akapitów. Zwykle 150-400 słów; przykład kodu tylko krótki. Fakty bierz z notatek i wyników; czego tam nie ma, a nie jesteś pewien, oznacz jako niepewne. Pliki kodu muszą być poprawne. Bez frazesów, wypełniaczy i treści powtarzających inne pliki. Odpowiedz samą zawartością pliku. "+SAFE,brief+notes+own,"gemini",2500);
         if(deep){
           setRow(job.li,"checking","run");
-          try{text=await ask("Jesteś dokładnym recenzentem. Sprawdź szkic względem notatek, popraw błędy i zostaw tylko ważne punkty: bez akapitów, powtórzeń i frazesów. Nie dodawaj treści bez pokrycia w notatkach. Odpowiedz samym poprawionym plikiem, po angielsku. "+SAFE,brief+"\n\nSzkic:\n"+text+notes+own,"openrouter",8192)}catch{}
+          try{text=await ask("Jesteś dokładnym recenzentem. Sprawdź szkic względem notatek, popraw błędy i zostaw tylko ważne punkty: bez akapitów, powtórzeń i frazesów. Nie dodawaj treści bez pokrycia w notatkach. Odpowiedz samym poprawionym plikiem, po angielsku. "+SAFE,brief+"\n\nSzkic:\n"+text+notes+own,"openrouter",2500)}catch{}
         }
         files[job.name]=text.trim()+"\n";
         if(job.links?.length&&/\.(md|txt)$/i.test(job.name))files[job.name]+="\n## Sources searched\n\n"+job.links.map(u=>"- "+u).join("\n")+"\n";
+        try{
+          const img=await findImage(job.query||q+" "+job.desc);
+          if(img){
+            const path=job.name.replace(/\.\w+$/,"")+"."+img.ext;
+            images[path]=img;
+            if(/\.md$/i.test(job.name))files[job.name]="!["+img.title.replace(/[\[\]]/g,"")+"](<"+path.split("/").pop()+">)\n\n"+files[job.name]+"\nImage from: "+img.page+"\n";
+          }
+        }catch{}
         setRow(job.li,"done","done");
       }catch{setRow(job.li,"failed","fail")}
       done++;
@@ -306,7 +312,9 @@ $("go").onclick=async()=>{
     pack["read-all.html"]='<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'+esc(q)+'</title><body style="max-width:42rem;margin:auto;padding:16px;font-family:serif">'+Object.entries(pack).map(([n,t])=>"<h2>"+esc(n)+'</h2><pre style="white-space:pre-wrap;font:inherit">'+esc(t)+"</pre>").join("");
 
     const zip=new JSZip();
+    if(Object.keys(images).length)pack["read-all.html"]+=Object.entries(images).map(([n,i])=>'<h3>'+esc(n)+'</h3><img style="max-width:100%" src="'+encodeURI(n)+'"><p><a href="'+esc(i.page)+'">Image source</a></p>').join("");
     for(const[n,t]of Object.entries(pack))zip.file(n,t);
+    for(const[n,i]of Object.entries(images))zip.file(n,i.blob);
     const a=$("dl");
     if(a.href)URL.revokeObjectURL(a.href);
     a.href=URL.createObjectURL(await zip.generateAsync({type:"blob",compression:"DEFLATE"}));

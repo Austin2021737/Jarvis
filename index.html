@@ -271,7 +271,7 @@ body.focus #stage{flex-basis:58vh!important}
 .sl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#a89c8b}
 .sl.on{background:rgba(var(--rgb),.16)}.sl.on span{color:#d8cdbc}
 
-/* short boot screen, once per session */
+/* short boot screen, plays on every load */
 #boot{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(60% 55% at 50% 46%,#1c1511 0%,#0b0908 70%);cursor:pointer;transition:opacity .7s ease,visibility .7s,transform .7s ease;overflow:hidden}
 #boot.out{opacity:0;visibility:hidden;transform:scale(1.04)}
 #boot::before{content:"";position:absolute;inset:-20%;background:radial-gradient(circle,rgba(232,201,163,.5) 0 1px,transparent 1.5px) 0 0/46px 46px;opacity:.07;animation:bootdrift 24s linear infinite;-webkit-mask:radial-gradient(circle at 50% 46%,#000,transparent 65%);mask:radial-gradient(circle at 50% 46%,#000,transparent 65%)}
@@ -293,13 +293,13 @@ body.focus #stage{flex-basis:58vh!important}
 
 .fx0 #grid,.fx0 #hud{display:none!important}
 @media(max-width:560px){#hud span{display:none}#focus{display:none}}
-@media(prefers-reduced-motion:reduce){#grid::before{animation:none}#boot{display:none}}
+@media(prefers-reduced-motion:reduce){#grid::before{animation:none}}
 </style>
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite" aria-label="Loading Gravitational"><div class="bw"><svg class="bo" viewBox="0 0 200 130" aria-hidden="true"><path pathLength="1" d="M45 71C18 82 13 93 27 97c25 7 98-12 136-35 24-15 22-27-7-25"/><path pathLength="1" d="M101 27c23-1 39 17 38 39-1 23-19 38-41 37-23-1-38-18-36-41 2-20 18-35 43-33"/><path pathLength="1" d="M170 96v14m-7-7h14M34 28v9m-4-5h9"/></svg><div class="bn">Hello.</div><div class="bs">Getting things ready…</div><div class="bb"><i></i></div></div><div class="bh">Tap to skip</div></div>
 <script>(function(){var h=new Date().getHours(),e=document.querySelector("#boot .bn");if(e)e.textContent=(h<5||h>=18?"Good evening.":h<12?"Good morning.":"Good afternoon.")})()</script>
-<script>try{if(sessionStorage.getItem("jv.boot")||matchMedia("(prefers-reduced-motion:reduce)").matches){var _b=document.getElementById("boot");_b&&_b.remove()}}catch(e){}</script>
+<script>setTimeout(function(){var b=document.getElementById("boot");b&&b.remove()},8000)</script>
 <div id="grid" aria-hidden="true"></div>
 <canvas id="c"></canvas>
 <div id="app">
@@ -1876,12 +1876,11 @@ if(cur.msgs.length)setTimeout(()=>show("Welcome back."),700);
   const a=document.activeElement;if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return;
   e.preventDefault();e.stopImmediatePropagation();setFocus(false);inp.focus();inp.value="/";inp.dispatchEvent(new Event("input"))},true);
 
- // ---- boot screen: once per session, finishes when the page is ready (min ~1.6s, max ~4s), click or key to skip ----
+ // ---- boot screen: plays on every load, finishes when the page is ready (min ~1.6s, max ~4s), click or key to skip ----
  try{
   const b=document.getElementById("boot");
   if(b){
-   sessionStorage.setItem("jv.boot","1");
-   const bar=b.querySelector(".bb i"),st=b.querySelector(".bs"),msgs=["Getting things ready…","Finding my notes…","Nearly there…","Ready when you are."];let k=0,done=false,t0=Date.now();
+      const bar=b.querySelector(".bb i"),st=b.querySelector(".bs"),msgs=["Getting things ready…","Finding my notes…","Nearly there…","Ready when you are."];let k=0,done=false,t0=Date.now();
    const say=t=>{st.innerHTML="";const e=document.createElement("b");e.textContent=t;st.appendChild(e)},
    end=()=>{if(done)return;done=true;clearInterval(iv);document.removeEventListener("keydown",end);bar.style.transform="scaleX(1)";say(msgs[3]);setTimeout(()=>{b.classList.add("out");setTimeout(()=>b.remove(),800)},260)},
    iv=setInterval(()=>{const p=Math.min(.85,(Date.now()-t0)/2400);bar.style.transform="scaleX("+Math.max(.04,p)+")";if(k<2&&Date.now()-t0>(k+1)*800)say(msgs[++k])},120);

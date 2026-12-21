@@ -4740,7 +4740,7 @@ function step(){d.textContent="";const[k,q,o]=Q[i];
   for(const x of o){const c=row(x,A.sel[k].includes(x));c.onchange=()=>{A.sel[k]=A.sel[k].filter(v=>v!==x);if(c.checked)A.sel[k].push(x);sync()}}
   const other=row("Other",!!A.oth[k]),t=el("input","",box);t.type="text";t.value=A.oth[k];t.placeholder="Type your own";t.setAttribute("aria-label","Other answer");t.hidden=!other.checked;
   other.onchange=()=>{t.hidden=!other.checked;if(other.checked)t.focus();sync()};t.oninput=()=>{A.oth[k]=t.value;sync()}}
- const n=el("div");n.className="r";if(i)btn(n,"Back",()=>{i--;step()});btn(n,i<Q.length-1?"Next":"Build my prompt",()=>{if(i<Q.length-1){i++;step()}else result()},"pri");
+ const n=el("div");n.className="r";if(i)btn(n,"Back",()=>{i--;step()});btn(n,i<Q.length-1?"Next":"Make my game",()=>{if(i<Q.length-1){i++;step()}else launch()},"pri");
  btn(n,"Start over",()=>{if(confirm("Clear all your answers?")){A={};picked=[];i=0;save();step()}});btn(n,"Close",()=>d.close());if(G.files||G.busy)btn(n,"My last game",()=>result())}
 async function notes(){if(typeof KL==="undefined")return[];await KL.load();const words=[...new Set([A.genre,A.name,A.style,A.platform,"game"].join(" ").toLowerCase().match(/[a-z]{4,}/g)||[])],seen=new Map();
  // notes whose file name matches rank first; a passing mention in the text is not enough
@@ -4766,7 +4766,7 @@ async function askModel(messages){const order=BRAIN==="auto"?["gemini","openrout
    const x=(j.choices&&j.choices[0]&&j.choices[0].message.content)||"";if(!r.ok)throw new Error("Server "+r.status);if(!x.trim())throw new Error("Empty reply");return x}
   catch(e){err=e.name==="AbortError"?new Error("The request timed out"):e}finally{clearTimeout(id)}}
  throw err}
-async function makeGame(spec,change){if(G.busy)return;G.busy=true;G.err="";G.note="";result(spec);
+async function makeGame(spec,change){if(G.busy)return;G.busy=true;G.err="";G.note="";result(spec);renderCard();
  try{const msgs=[{role:"system",content:RULES},{role:"user",content:spec}];
   if(change&&G.files)msgs.push({role:"assistant",content:G.files.map(f=>"=== FILE: "+f.path+" ===\n"+f.text+"=== END FILE ===").join("\n")+"\n=== DONE ==="},{role:"user",content:"Change this: "+change+"\nReply with every file again in full."});
   let all=await askModel(msgs);
@@ -4778,7 +4778,7 @@ async function makeGame(spec,change){if(G.busy)return;G.busy=true;G.err="";G.not
   G.files=files;if(files.some(f=>!f.ok))G.note="Some files may be cut off. Use Improve to ask for them again.";
   try{localStorage.setItem("gv.game.files",JSON.stringify(files))}catch(e){}
  }catch(e){G.err="Couldn't build the game: "+e.message+". Tap Make the game to try again."}
- G.busy=false;if(d.open)result(spec)}
+ G.busy=false;if(d.open)result(spec);renderCard()}
 const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
 function zip(files){const enc=new TextEncoder(),parts=[],dir=[];let off=0;
  const rec=(size,vals)=>{const b=new Uint8Array(size),v=new DataView(b.buffer);for(const[o,n,w]of vals)w===2?v.setUint16(o,n,true):v.setUint32(o,n,true);return b};
@@ -4830,26 +4830,37 @@ const say2=m=>{B.msg=m;if(B.el)B.el.textContent=m};
 async function gh(path,body,method){let r;try{r=await fetch(BUILDER+path,{method:method||(body?"POST":"GET"),headers:{"x-app-key":B.key,"content-type":"application/json"},body:body&&JSON.stringify(body)})}catch(e){throw new Error("Can't reach your build Worker")}
  const j=await r.json().catch(()=>({}));
  if(!r.ok){if(r.status===403&&j.message==="Wrong passcode")keep("");if(r.status===401)throw new Error("GitHub didn't accept the token saved in Cloudflare");throw new Error((j.message||"Build Worker error")+" ("+r.status+")")}return j}
-async function cloudBuild(spec){if(B.busy)return;const files=buildKit();if(!files)return;B.busy=true;B.url="";say2("Connecting to GitHub…");
+async function cloudBuild(spec){if(B.busy)return;const files=buildKit();if(!files)return;B.busy=true;B.url="";B.assets=null;say2("Starting your build…");renderCard();
  try{const owner=(await gh("/user")).login;keep(B.key);const name="gv-game-"+gameName().toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+Date.now().toString(36),repo="/repos/"+owner+"/"+name;
   say2("Uploading your game…");await gh("/user/repos",{name,private:true,auto_init:true});
   let ref;for(let i=0;!ref;i++){try{ref=await gh(repo+"/git/ref/heads/main")}catch(e){if(i>4)throw e;await wait(1500)}}
   const base=await gh(repo+"/git/commits/"+ref.object.sha),tree=await gh(repo+"/git/trees",{base_tree:base.tree.sha,tree:files.map(f=>({path:f.path,mode:"100644",type:"blob",content:f.text}))}),
    commit=await gh(repo+"/git/commits",{message:"Add game",tree:tree.sha,parents:[ref.object.sha]});
   await gh(repo+"/git/refs/heads/main",{sha:commit.sha},"PATCH");
-  const page="https://github.com/"+owner+"/"+name;B.url=page+"/actions";say2("Building your apps. This usually takes a while; keep this page open.");if(d.open)result(spec);
+  B.repo=repo;say2("Building your apps. This usually takes a while; keep this page open.");if(d.open)result(spec);renderCard();
   let run,miss=0;for(let i=0;i<180;i++){await wait(20000);try{run=(await gh(repo+"/actions/runs?per_page=1")).workflow_runs[0];miss=0}catch(e){if(++miss>5)throw e}if(run&&run.status==="completed")break}
-  if(!run||run.status!=="completed")throw new Error("The build is taking too long. Check it on GitHub");
-  let made=true;try{await gh(repo+"/releases/latest")}catch(e){made=false}
-  if(made){B.url=page+"/releases/latest";say2(run.conclusion==="success"?"Your apps are ready.":"Some apps are ready, but at least one build failed.")}
-  else{B.url=run.html_url;say2("The build failed. Open it and send me the error.")}
+  if(!run||run.status!=="completed")throw new Error("The build is taking too long. Try again in a bit");
+  let made=null,why="";try{made=await gh(repo+"/releases/latest")}catch(e){}
+  try{const jb=(await gh(repo+"/actions/runs/"+run.id+"/jobs")).jobs||[];why=jb.filter(j=>j.conclusion==="failure").map(j=>{const s=(j.steps||[]).find(x=>x.conclusion==="failure");return j.name+(s?" (failed at: "+s.name+")":"")}).join("; ")}catch(e){}
+  if(made&&made.assets&&made.assets.length){B.assets=made.assets.map(x=>({id:x.id,name:x.name,size:x.size}));say2((run.conclusion==="success"?"Your apps are ready. Tap one to download.":"Some of your apps are ready. Tap one to download.")+(run.conclusion==="success"||!why?"":" Failed: "+why+"."))}
+  else say2("The build failed"+(why?": "+why:"")+". Tell me and I'll fix it.")
  }catch(e){say2("Couldn't build: "+e.message+".")}
- B.busy=false;if(d.open)result(spec)}
+ B.busy=false;if(d.open)result(spec);renderCard()}
 function cloudBox(box,spec,t){const w=el("div","",box);w.style.width="100%";
- if(!B.busy)btn(w,"Build apps for me",()=>cloudBuild(t.value),"pri");
+ if(!B.busy)btn(w,B.assets?"Build again":"Build apps for me",()=>cloudBuild(t.value),"pri");
  B.el=el("small","",w);B.el.textContent=B.msg;B.el.style.display="block";B.el.setAttribute("role","status");
- if(B.url){const a=el("a",B.url.includes("/releases/")?"Download your apps":"Watch the build",w);a.href=B.url;a.target="_blank";a.rel="noopener";a.style.color="#e8c9a3"}}
-function gameBox(spec,t){const box=el("div");box.className="r";
+ if(B.assets)for(const x of B.assets)btn(w,"⬇ "+x.name+" ("+(x.size/1048576).toFixed(1)+" MB)",()=>getAsset(x))}
+async function getAsset(x){const o=B.el;try{if(o)o.textContent="Downloading "+x.name+"…";const r=await fetch(BUILDER+B.repo+"/releases/assets/"+x.id,{headers:{accept:"application/octet-stream"}});if(!r.ok)throw new Error("Server "+r.status);save2(await r.blob(),x.name);if(o)o.textContent="Saved "+x.name+"."}catch(e){if(o)o.textContent="Couldn't download: "+e.message}}
+/* the game shows up in the chat, with every option, as soon as the questions are done */
+const card={el:null,spec:""};
+function mkCard(spec){card.spec=spec;try{addMsg("u","🎮 Make my game: "+gameName())}catch(e){}
+ const m=document.getElementById("msgs"),w=document.createElement("div");w.className="msg a gvc";w.dataset.act="1";
+ w.innerHTML='<span class="who">Gravitational</span><div class="bub"></div>';m.insertBefore(w,document.getElementById("typ"));card.el=w;renderCard();w.scrollIntoView({block:"end",behavior:"smooth"})}
+function renderCard(){if(!card.el||!card.el.isConnected)return;const b=card.el.querySelector(".bub");b.textContent="";const spec=card.spec;
+ if(G.busy)el("small","Making your game… this can take a few minutes. You can keep chatting.",b).setAttribute("role","status");
+ else{gameBox(spec,{value:spec},b);const r=el("div","",b);r.className="r";btn(r,"Prompt and answers",()=>{result(spec);if(!d.open)d.showModal()})}}
+function launch(){const spec=master();d.close();try{closeSb()}catch(e){}mkCard(spec);makeGame(spec)}
+function gameBox(spec,t,P){const box=el("div","",P||d);box.className="r";
  if(G.busy){el("small","Building your game. This can take a few minutes. You can close this and come back.",box).setAttribute("role","status");return}
  btn(box,G.files?"Make a new version":"Make the game",()=>makeGame(t.value),"pri");
  if(G.err)el("small",G.err,box).setAttribute("role","alert");
@@ -4857,7 +4868,7 @@ function gameBox(spec,t){const box=el("div");box.className="r";
  if(G.note)el("small",G.note,box);
  btn(box,"Download all (.zip)",()=>save2(zip(G.files),gameName()+".zip"),"pri");
  if(G.files.some(f=>f.path==="main.lua"))btn(box,"Download .love",()=>save2(zip(G.files),gameName()+".love"));
- if(G.files.some(f=>f.path==="index.html"))btn(box,"Play",()=>{const old=d.querySelector("iframe");if(old){old.remove();return}const f=el("iframe");f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.title="Game preview";f.srcdoc=preview();box.after(f);f.focus()});
+ if(G.files.some(f=>f.path==="index.html"))btn(box,"Play",()=>{const old=(P||d).querySelector("iframe");if(old){old.remove();return}const f=el("iframe");f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.title="Game preview";f.srcdoc=preview();box.after(f);f.focus()});
  if(G.files.some(f=>f.path==="index.html"))btn(box,"Download single .html",()=>save2(new Blob([preview()],{type:"text/html"}),gameName()+".html"));
  const web=G.files.some(f=>f.path==="index.html"),py=G.files.some(f=>f.path.endsWith(".py"));
  if(web||py){cloudBox(box,spec,t);btn(box,web?"App build kit (.exe, .apk, .ipa)":"App build kit (.exe)",()=>save2(zip(buildKit()),gameName()+"-build-kit.zip"));
@@ -4883,6 +4894,7 @@ document.querySelector("#sbi")?.appendChild(b);
 </script>
 <style id="gv-wb-close">#wbtop #wbclose{position:sticky;right:0;z-index:2;flex:none;background:#1c1815}</style>
 <style id="gv-game-files">#gvg iframe{width:100%;height:60vh;border:1px solid rgba(243,234,223,.2);border-radius:10px;background:#fff}#gvg .r small{width:100%}</style>
+<style id="gv-card-css">.gvc .r{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.gvc button{font:inherit;color:inherit;background:transparent;border:1px solid rgba(243,234,223,.2);border-radius:10px;padding:8px 12px;cursor:pointer}.gvc button.pri{background:#e8c9a3;color:#181411}.gvc input[type=text]{width:100%;box-sizing:border-box;padding:10px;font:16px/1.4 inherit;background:#0f0c0a;color:inherit;border:1px solid rgba(243,234,223,.2);border-radius:10px}.gvc iframe{width:100%;height:60vh;border:1px solid rgba(243,234,223,.2);border-radius:10px;background:#fff}.gvc small{display:block;width:100%;opacity:.75}</style>
 <style id="gv-boot-guard">#boot{animation:gvbootgone .5s 3s forwards}@keyframes gvbootgone{to{opacity:0;visibility:hidden;pointer-events:none}}</style>
 </body>
 </html>

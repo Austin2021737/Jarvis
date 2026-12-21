@@ -4708,7 +4708,7 @@ new MutationObserver(scan).observe(msgs,{childList:true,subtree:true});scan();
 (()=>{
 const Q=[["name","What is your game called, and what is it in one sentence?",[]],
 ["genre","What kind of game is it?",["Platformer","Puzzle","Racing","Shooter","RPG","Strategy","Survival","Arcade"]],
-["platform","What should it be built with?",["Single HTML file for the browser","Roblox (Luau)","Unity (C#)","Godot","Python (pygame)"]],
+["platform","What should it be built with?",["Single HTML file for the browser","Web project (separate HTML, CSS and JS)","Phaser (JavaScript)","LÖVE (Lua)","Python (pygame)","Godot","Unity (C#)","Roblox (Luau)","Java","C++ (SDL2)"]],
 ["players","Who is it for, and how many play at once?",["One player","Two on one device","Online multiplayer","Children","Teens and adults"]],
 ["loop","What does the player do over and over, and what is the goal?",["Jump and dodge obstacles","Collect items","Fight enemies","Solve puzzles","Explore","Build and upgrade","Beat the clock","Reach the end of each level"]],
 ["controls","How is it controlled?",["Touch","Keyboard and mouse","Gamepad","Touch and keyboard"]],
@@ -4726,7 +4726,7 @@ const btn=(p,t,f,c)=>{const b=el("button",t,p);b.type="button";b.className=c||""
 const master=()=>["You are an expert game designer and senior game developer. Build the game described below.",
  "## Brief",...Q.filter(q=>(A[q[0]]||"").trim()).map(q=>"- "+L[q[0]]+": "+A[q[0]].trim()),
  "## How to work","1. State any assumption you make for details not given.","2. List the files and core systems before writing code.","3. Deliver a complete, playable first version with no placeholders.",
- /HTML/.test(A.platform||"")?"4. Put everything in one self-contained HTML file that works with touch and keyboard.":"4. Follow the usual project layout for the chosen technology and say how to run it.",
+ /Single HTML/.test(A.platform||"")?"4. Put everything in one self-contained HTML file that works with touch and keyboard.":"4. Follow the usual project layout for the chosen technology and say how to run it.",
  "5. Check for errors, then list what to add next.",
  ...(picked.length?["## Notes from my knowledge library (reference material)",...picked.map(n=>"### "+n.path+"\n"+n.text.slice(0,1200))]:[])].join("\n");
 function step(){d.textContent="";const[k,q,o]=Q[i];
@@ -4741,13 +4741,104 @@ function step(){d.textContent="";const[k,q,o]=Q[i];
   const other=row("Other",!!A.oth[k]),t=el("input","",box);t.type="text";t.value=A.oth[k];t.placeholder="Type your own";t.setAttribute("aria-label","Other answer");t.hidden=!other.checked;
   other.onchange=()=>{t.hidden=!other.checked;if(other.checked)t.focus();sync()};t.oninput=()=>{A.oth[k]=t.value;sync()}}
  const n=el("div");n.className="r";if(i)btn(n,"Back",()=>{i--;step()});btn(n,i<Q.length-1?"Next":"Build my prompt",()=>{if(i<Q.length-1){i++;step()}else result()},"pri");
- btn(n,"Start over",()=>{if(confirm("Clear all your answers?")){A={};picked=[];i=0;save();step()}});btn(n,"Close",()=>d.close())}
+ btn(n,"Start over",()=>{if(confirm("Clear all your answers?")){A={};picked=[];i=0;save();step()}});btn(n,"Close",()=>d.close());if(G.files||G.busy)btn(n,"My last game",()=>result())}
 async function notes(){if(typeof KL==="undefined")return[];await KL.load();const words=[...new Set([A.genre,A.name,A.style,A.platform,"game"].join(" ").toLowerCase().match(/[a-z]{4,}/g)||[])],seen=new Map();
  // notes whose file name matches rank first; a passing mention in the text is not enough
  for(const w of words){const re=new RegExp("\\b"+w+"s?\\b","i");for(const h of KL.search(w,100000)){const x=seen.get(h.path)||{...h,n:0};x.n+=re.test(h.path)?w==="game"?3:5:0;seen.set(h.path,x)}}
  return[...seen.values()].filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,8)}
-function result(){d.textContent="";el("small","Game builder");el("h3","Your master prompt");
- const t=el("textarea");t.rows=10;t.value=master();const msg=el("small");msg.setAttribute("role","status");
+/* ---- build the actual game as files ---- */
+let G={files:null,busy:false,err:"",note:""};
+try{G.files=JSON.parse(localStorage.getItem("gv.game.files"))}catch(e){}
+const RULES="You are a senior game developer. Reply with project files only. Write each file as:\n=== FILE: relative/path.ext ===\nfile contents\n=== END FILE ===\nUse no Markdown fences and no commentary. After the last file write === DONE ===. Include README.md saying how to run it. Code must be complete and playable, with no placeholders. Only text files can be delivered, so make all graphics and sound in code. For a browser game the entry point is index.html and scripts are classic scripts, not modules. For LÖVE put main.lua at the top level.";
+function parseFiles(txt){const out=new Map();let path=null,buf=[];
+ const close=ok=>{if(path){while(buf.length&&/^```/.test(buf[0]))buf.shift();while(buf.length&&/^(```)?\s*$/.test(buf[buf.length-1]))buf.pop();out.set(path,{path,text:buf.join("\n")+"\n",ok})}path=null;buf=[]};
+ for(const line of txt.split("\n")){const m=/^=== FILE: (.+?) ===\s*$/.exec(line);
+  if(m){close(false);path=m[1].replace(/\\/g,"/").split("/").filter(x=>x&&x!=="."&&x!=="..").join("/")||null}
+  else if(/^=== (END FILE|DONE) ===\s*$/.test(line))close(true);
+  else if(path)buf.push(line)}
+ close(false);return[...out.values()]}
+/* join a continuation on, dropping any repeated overlap */
+const join=(a,b)=>{b=b.replace(/^```\w*\n/,"");for(let n=Math.min(400,a.length,b.length);n>=20;n--)if(a.endsWith(b.slice(0,n)))return a+b.slice(n);return a+b};
+async function askModel(messages){const order=BRAIN==="auto"?["gemini","openrouter","groq"]:[...new Set([BRAIN,"gemini","openrouter","groq"])];let err;
+ for(const brain of order){const c=new AbortController(),id=setTimeout(()=>c.abort(),180000);
+  try{const r=await fetch(SHARED_URL,{method:"POST",signal:c.signal,headers:{"content-type":"application/json"},body:JSON.stringify({messages,brain})}),j=await r.json().catch(()=>({}));
+   try{TE.rec(r.headers.get("x-brain")||brain,j.usage,r.ok,null,j.model,"game")}catch(e){}
+   const x=(j.choices&&j.choices[0]&&j.choices[0].message.content)||"";if(!r.ok)throw new Error("Server "+r.status);if(!x.trim())throw new Error("Empty reply");return x}
+  catch(e){err=e.name==="AbortError"?new Error("The request timed out"):e}finally{clearTimeout(id)}}
+ throw err}
+async function makeGame(spec,change){if(G.busy)return;G.busy=true;G.err="";G.note="";result(spec);
+ try{const msgs=[{role:"system",content:RULES},{role:"user",content:spec}];
+  if(change&&G.files)msgs.push({role:"assistant",content:G.files.map(f=>"=== FILE: "+f.path+" ===\n"+f.text+"=== END FILE ===").join("\n")+"\n=== DONE ==="},{role:"user",content:"Change this: "+change+"\nReply with every file again in full."});
+  let all=await askModel(msgs);
+  for(let n=0;n<4&&!/^=== DONE ===/m.test(all);n++){let more;try{more=await askModel([...msgs,{role:"assistant",content:all},{role:"user",content:"Continue exactly where you stopped. Do not repeat anything or add commentary."}])}catch(e){break}all=join(all,more)}
+  let files=parseFiles(all);
+  if(!files.length){const m=/```(\w*)\n([\s\S]*?)```/.exec(all);if(m)files=[{path:/html/i.test(m[1])?"index.html":"game.txt",text:m[2],ok:true}]}
+  if(!files.length)throw new Error("The AI didn't send any files");
+  if(change&&G.files){const m=new Map(G.files.map(f=>[f.path,f]));files.forEach(f=>m.set(f.path,f));files=[...m.values()]}
+  G.files=files;if(files.some(f=>!f.ok))G.note="Some files may be cut off. Use Improve to ask for them again.";
+  try{localStorage.setItem("gv.game.files",JSON.stringify(files))}catch(e){}
+ }catch(e){G.err="Couldn't build the game: "+e.message+". Tap Make the game to try again."}
+ G.busy=false;if(d.open)result(spec)}
+const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function zip(files){const enc=new TextEncoder(),parts=[],dir=[];let off=0;
+ const rec=(size,vals)=>{const b=new Uint8Array(size),v=new DataView(b.buffer);for(const[o,n,w]of vals)w===2?v.setUint16(o,n,true):v.setUint32(o,n,true);return b};
+ for(const f of files){const name=enc.encode(f.path),data=enc.encode(f.text);let c=0xffffffff;for(const x of data)c=CRC[(c^x)&255]^(c>>>8);c=(c^0xffffffff)>>>0;
+  const common=o=>[[o,20,2],[o+2,0x800,2],[o+8,0x21,2],[o+10,c],[o+14,data.length],[o+18,data.length],[o+22,name.length,2]];
+  parts.push(rec(30,[[0,0x04034b50],...common(4)]),name,data);
+  dir.push(rec(46,[[0,0x02014b50],[4,20,2],...common(6),[42,off]]),name);off+=30+name.length+data.length}
+ const len=dir.reduce((n,x)=>n+x.length,0);
+ return new Blob([...parts,...dir,rec(22,[[0,0x06054b50],[8,files.length,2],[10,files.length,2],[12,len],[16,off]])],{type:"application/zip"})}
+const save2=(blob,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+const gameName=()=>(A.name||"").split(/[.,:\n]/)[0].replace(/[^\w\- ]+/g,"").trim().slice(0,40)||"my-game";
+/* one page that runs in the preview: local CSS and scripts are inlined */
+function preview(){const m=new Map(G.files.map(f=>[f.path,f.text])),get=p=>m.get(p.replace(/^\.?\//,""));
+ return(m.get("index.html")||"").replace(/<script\b([^>]*?)\ssrc=["']([^"']+)["']([^>]*)><\/script>/gi,(all,a,p,b)=>get(p)==null?all:"<script"+a+b+">"+get(p).replace(/<\/script/gi,"<\\/script")+"<\/script>")
+  .replace(/<link\b[^>]*?href=["']([^"']+\.css)["'][^>]*>/gi,(all,p)=>get(p)==null?all:"<style>"+get(p)+"</style>")}
+/* build kit: GitHub's free build machines turn the game into installable apps */
+const upload=f=>"      - uses: actions/upload-artifact@v6\n        with:\n          name: "+f[0]+"\n          path: "+f[1];
+const job=(id,os,steps,out,extra="")=>["  "+id+":","    runs-on: "+os,"    steps:","      - uses: actions/checkout@v5",extra,...steps.map(x=>"      - run: "+x),upload(out)].filter(Boolean).join("\n");
+const workflow=jobs=>"name: Build apps\non: [push, workflow_dispatch]\njobs:\n"+jobs.join("\n")+"\n";
+const NODE="      - uses: actions/setup-node@v5\n        with:\n          node-version: 22";
+function buildKit(){const name=gameName(),slug=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"game",web=G.files.some(f=>f.path==="index.html"),out=[];
+ const add=(path,text)=>out.push({path,text});
+ const how="# Build your apps\n\n1. On a computer, unzip this kit.\n2. Make a new repository on github.com, then upload everything inside the unzipped folder, including the hidden .github folder.\n3. Open the Actions tab and wait for \"Build apps\" to finish.\n4. Open the finished run and download from Artifacts.\n\nPrivate repositories have a limited number of free build minutes, and macOS builds use them fastest.\n";
+ if(web){G.files.forEach(f=>add("www/"+f.path,f.text));
+  add("package.json",JSON.stringify({name:slug,version:"1.0.0",main:"main.js",description:name,author:"Gravitational user",
+   dependencies:{"@capacitor/core":"^8.0.0","@capacitor/android":"^8.0.0","@capacitor/ios":"^8.0.0"},
+   devDependencies:{"@capacitor/cli":"^8.0.0",electron:"^38.0.0","electron-builder":"^26.0.0"},
+   build:{appId:"com.gravitational.g"+slug.replace(/-/g,""),productName:name,files:["main.js","www/**/*"],win:{target:"portable"},linux:{target:"AppImage",category:"Game"}}},null,2));
+  add("capacitor.config.json",JSON.stringify({appId:"com.gravitational.g"+slug.replace(/-/g,""),appName:name,webDir:"www"},null,2));
+  add("main.js",'const{app,BrowserWindow}=require("electron");\napp.whenReady().then(()=>new BrowserWindow({width:1024,height:768,autoHideMenuBar:true}).loadFile("www/index.html"));\napp.on("window-all-closed",()=>app.quit());\n');
+  add(".github/workflows/build.yml",workflow([
+   job("windows-exe","windows-latest",["npm install","npx electron-builder --win --publish never"],["windows-exe","dist/*.exe"],NODE),
+   job("linux-appimage","ubuntu-latest",["npm install","npx electron-builder --linux --publish never"],["linux-appimage","dist/*.AppImage"],NODE),
+   job("android-apk","ubuntu-latest",["npm install","npx cap add android","cd android && chmod +x gradlew && ./gradlew assembleDebug"],["android-apk","android/app/build/outputs/apk/debug/*.apk"],NODE+"\n      - uses: actions/setup-java@v5\n        with:\n          distribution: temurin\n          java-version: 21"),
+   job("ios-ipa","macos-26",["npm install","npx cap add ios","xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath out CODE_SIGNING_ALLOWED=NO build","mkdir Payload && cp -R out/Build/Products/Release-iphoneos/App.app Payload/ && zip -r game-unsigned.ipa Payload"],["ios-ipa-unsigned","game-unsigned.ipa"],NODE)]));
+  add("BUILD.md",how+"\nYou get a Windows .exe, a Linux .AppImage, an Android .apk (a test build, not for the Play Store) and an unsigned iPhone .ipa. An iPhone will not install an unsigned .ipa: sign it first with your own Apple ID using a sideloading tool such as AltStore or Sideloadly.\n")}
+ else{const main=G.files.find(f=>f.path==="main.py")||G.files.find(f=>f.path.endsWith(".py"));if(!main)return null;
+  G.files.forEach(f=>add(f.path,f.text));
+  add(".github/workflows/build.yml",workflow([job("windows-exe","windows-latest",["pip install pygame pyinstaller","pyinstaller --onefile --windowed \""+main.path.replace(/[^\w\/.-]/g,"")+"\""],["windows-exe","dist/*.exe"],"      - uses: actions/setup-python@v6\n        with:\n          python-version: \"3.13\"")]));
+  add("BUILD.md",how+"\nYou get a Windows .exe.\n")}
+ return out}
+function gameBox(spec,t){const box=el("div");box.className="r";
+ if(G.busy){el("small","Building your game. This can take a few minutes. You can close this and come back.",box).setAttribute("role","status");return}
+ btn(box,G.files?"Make a new version":"Make the game",()=>makeGame(t.value),"pri");
+ if(G.err)el("small",G.err,box).setAttribute("role","alert");
+ if(!G.files)return;
+ if(G.note)el("small",G.note,box);
+ btn(box,"Download all (.zip)",()=>save2(zip(G.files),gameName()+".zip"),"pri");
+ if(G.files.some(f=>f.path==="main.lua"))btn(box,"Download .love",()=>save2(zip(G.files),gameName()+".love"));
+ if(G.files.some(f=>f.path==="index.html"))btn(box,"Play",()=>{const old=d.querySelector("iframe");if(old){old.remove();return}const f=el("iframe");f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.title="Game preview";f.srcdoc=preview();box.after(f);f.focus()});
+ if(G.files.some(f=>f.path==="index.html"))btn(box,"Download single .html",()=>save2(new Blob([preview()],{type:"text/html"}),gameName()+".html"));
+ const web=G.files.some(f=>f.path==="index.html"),py=G.files.some(f=>f.path.endsWith(".py"));
+ if(web||py){btn(box,web?"App build kit (.exe, .apk, .ipa)":"App build kit (.exe)",()=>save2(zip(buildKit()),gameName()+"-build-kit.zip"));
+  el("small","The kit is not the app itself. Upload it to GitHub and it builds the app for you; BUILD.md inside has the steps.",box)}
+ else el("small","For .exe, .apk or .ipa, choose a web or Python game.",box);
+ for(const f of G.files)btn(box,"⬇ "+f.path,()=>save2(new Blob([f.text],{type:"text/plain"}),f.path.split("/").pop()));
+ const c=el("input","",box);c.type="text";c.placeholder="What should change? e.g. faster enemies";c.setAttribute("aria-label","What should change in the game");
+ btn(box,"Improve",()=>{if(c.value.trim())makeGame(t.value,c.value.trim())})}
+function result(spec){d.textContent="";el("small","Game builder");el("h3","Your master prompt");
+ const t=el("textarea");t.rows=6;t.value=spec||master();gameBox(spec,t);const msg=el("small");msg.setAttribute("role","status");
  const r=el("div");r.className="r";
  btn(r,"Copy",async()=>{try{await navigator.clipboard.writeText(t.value);msg.textContent="Copied."}catch(e){t.select();msg.textContent="Select and copy the text."}},"pri");
  btn(r,"Save to knowledge library",async()=>{try{const p=await KL.add("Games/"+((A.name||"My game").split(/[.,:\n]/)[0].replace(/[\\/#\[\]|*?"<>]/g,"").trim().slice(0,40)||"My game")+" prompt.md",t.value);msg.textContent="Saved as "+p}catch(e){msg.textContent="Couldn't save: "+e.message}});
@@ -4762,6 +4853,7 @@ document.querySelector("#sbi")?.appendChild(b);
 })();
 </script>
 <style id="gv-wb-close">#wbtop #wbclose{position:sticky;right:0;z-index:2;flex:none;background:#1c1815}</style>
+<style id="gv-game-files">#gvg iframe{width:100%;height:60vh;border:1px solid rgba(243,234,223,.2);border-radius:10px;background:#fff}#gvg .r small{width:100%}</style>
 <style id="gv-boot-guard">#boot{animation:gvbootgone .5s 3s forwards}@keyframes gvbootgone{to{opacity:0;visibility:hidden;pointer-events:none}}</style>
 </body>
 </html>

@@ -4821,13 +4821,17 @@ function buildKit(){const name=gameName(),slug=name.toLowerCase().replace(/[^a-z
   add(".github/workflows/build.yml",workflow([job("windows-exe","windows-latest",["pip install pygame pyinstaller","pyinstaller --onefile --windowed \""+main.path.replace(/[^\w\/.-]/g,"")+"\""],["windows-exe","dist/*.exe"],"      - uses: actions/setup-python@v6\n        with:\n          python-version: \"3.13\"")]));
   add("BUILD.md",how+"\nYou get a Windows .exe.\n")}
  return out}
-/* does the upload and build on the person's GitHub account. The key is held in memory only */
+/* builds go through the person's own Cloudflare Worker, which holds the GitHub token. Only its passcode is kept here */
+const BUILDER="https://small-paper-6a5c.fartlicker472.workers.dev";
 const B={key:"",busy:false,msg:"",url:"",el:null};
+const keep=k=>{B.key=k;try{k?localStorage.setItem("buildpass",k):localStorage.removeItem("buildpass")}catch(e){}};
+try{localStorage.removeItem("ghkey");B.key=localStorage.getItem("buildpass")||""}catch(e){}
 const say2=m=>{B.msg=m;if(B.el)B.el.textContent=m};
-async function gh(path,body,method){const r=await fetch("https://api.github.com"+path,{method:method||(body?"POST":"GET"),headers:{authorization:"Bearer "+B.key,accept:"application/vnd.github+json"},body:body&&JSON.stringify(body)}),j=await r.json().catch(()=>({}));
- if(!r.ok){if(r.status===401){B.key="";throw new Error("GitHub didn't accept that key")}throw new Error((j.message||"GitHub error")+" ("+r.status+")")}return j}
+async function gh(path,body,method){let r;try{r=await fetch(BUILDER+path,{method:method||(body?"POST":"GET"),headers:{"x-app-key":B.key,"content-type":"application/json"},body:body&&JSON.stringify(body)})}catch(e){throw new Error("Can't reach your build Worker")}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){if(r.status===403&&j.message==="Wrong passcode")keep("");if(r.status===401)throw new Error("GitHub didn't accept the token saved in Cloudflare");throw new Error((j.message||"Build Worker error")+" ("+r.status+")")}return j}
 async function cloudBuild(spec){if(B.busy)return;const files=buildKit();if(!files)return;B.busy=true;B.url="";say2("Connecting to GitHub…");
- try{const owner=(await gh("/user")).login,name=gameName().toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+Date.now().toString(36),repo="/repos/"+owner+"/"+name;
+ try{const owner=(await gh("/user")).login;keep(B.key);const name="gv-game-"+gameName().toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+Date.now().toString(36),repo="/repos/"+owner+"/"+name;
   say2("Uploading your game…");await gh("/user/repos",{name,private:true,auto_init:true});
   let ref;for(let i=0;!ref;i++){try{ref=await gh(repo+"/git/ref/heads/main")}catch(e){if(i>4)throw e;await wait(1500)}}
   const base=await gh(repo+"/git/commits/"+ref.object.sha),tree=await gh(repo+"/git/trees",{base_tree:base.tree.sha,tree:files.map(f=>({path:f.path,mode:"100644",type:"blob",content:f.text}))}),
@@ -4842,10 +4846,9 @@ async function cloudBuild(spec){if(B.busy)return;const files=buildKit();if(!file
  }catch(e){say2("Couldn't build: "+e.message+".")}
  B.busy=false;if(d.open)result(spec)}
 function cloudBox(box,spec,t){const w=el("div","",box);w.style.width="100%";
- if(!B.busy){if(!B.key){const a=el("a","1. Get your GitHub key",w);a.href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Gravitational";a.target="_blank";a.rel="noopener";a.style.color="#e8c9a3";
-   const k=el("input","",w);k.type="password";k.placeholder="2. Paste the key here";k.autocomplete="off";k.style.cssText="width:100%;margin:6px 0;padding:10px;font-size:16px";
-   btn(w,"3. Build apps for me",()=>{B.key=k.value.trim();if(B.key)cloudBuild(t.value)},"pri")}
-  else btn(w,"Build apps for me",()=>cloudBuild(t.value),"pri")}
+ if(!B.busy){if(!B.key){const k=el("input","",w);k.type="password";k.placeholder="Your builder passcode";k.autocomplete="off";k.style.cssText="width:100%;margin:6px 0;padding:10px;font-size:16px";
+   btn(w,"Build apps for me",()=>{B.key=k.value.trim();if(B.key)cloudBuild(t.value)},"pri")}
+  else{btn(w,"Build apps for me",()=>cloudBuild(t.value),"pri");btn(w,"Forget passcode",()=>{keep("");B.msg="";result(spec)})}}
  B.el=el("small","",w);B.el.textContent=B.msg;B.el.style.display="block";B.el.setAttribute("role","status");
  if(B.url){const a=el("a",B.url.includes("/releases/")?"Download your apps":"Watch the build",w);a.href=B.url;a.target="_blank";a.rel="noopener";a.style.color="#e8c9a3"}}
 function gameBox(spec,t){const box=el("div");box.className="r";

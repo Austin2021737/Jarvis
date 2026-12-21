@@ -1708,7 +1708,7 @@ async function ask(text){
  SC=null;busy=false;ctl=null;setGo(false);if(au.paused&&!speechSynthesis.speaking&&state!=="speaking")state="idle"}
 const send=()=>{const v=$("#inp").value;if(busy||v.trim())$("#inp").value="";ask(v)};
 $("#go").onclick=send;
-$("#inp").onkeydown=e=>{if(e.key==="Enter")send();else if(e.key==="ArrowUp"&&!$("#inp").value){const u=[...cur.msgs].reverse().find(m=>m.r==="u");if(u){e.preventDefault();$("#inp").value=u.t.replace(/^\[image\] /,"")}}};
+$("#inp").onkeydown=e=>{if(e.key==="Enter"){send();$("#inp").blur()}else if(e.key==="ArrowUp"&&!$("#inp").value){const u=[...cur.msgs].reverse().find(m=>m.r==="u");if(u){e.preventDefault();$("#inp").value=u.t.replace(/^\[image\] /,"")}}};
 // ---------- voice input, live mode, wake word ----------
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!SR){$("#mic").hidden=true;$("#live").hidden=true}
